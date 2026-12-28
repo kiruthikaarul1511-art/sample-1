@@ -104,6 +104,7 @@ function initGame() {
     selectedTool: 'inspect',
     weather: WEATHERS[0],
     weatherTimer: 16,
+    tutorialStep: 0, // 0 = balance potentiometer, 1 = pair + and - blocks, 2 = complete
     challengeIndex: 0,
     challengeProgress: 0,
     gameOver: false,
@@ -112,7 +113,54 @@ function initGame() {
   generateGrid();
   initSnow();
   updatePotentiometerUI();
+  // Tutorial Room progression
+  if (state.tutorialStep === 0) {
+    if (state.potentiometer >= 45 && state.potentiometer <= 55) {
+      state.challengeProgress += simDt;
+      if (state.challengeProgress >= 2.5) {
+        state.tutorialStep = 1;
+        state.challengeProgress = 0;
+        showBanner('🎓 Tutorial Step 2: Place ➕ and ➖ blocks adjacent to form an Ice Bridge!');
+      }
+    } else {
+      state.challengeProgress = 0;
+    }
+    updateHUD();
+    return;
+  }
+
+  if (state.tutorialStep === 1) {
+    // Advances automatically when player pairs + and - blocks (handled in click handler),
+    // or if they already have a paired block on the grid
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        if (getPolarityStatus(grid[r][c]) === 'paired') {
+          state.tutorialStep = 2;
+          state.challengeProgress = 0;
+          showBanner('🎉 Tutorial Complete! Welcome to Level 1: Bridge Calibration!');
+          updateHUD();
+          return;
+        }
+      }
+    }
+    updateHUD();
+    return;
+  }
+
   // Twin-Motor Voltage Challenge (requires electrical power to sync)
+  if (state.tutorialStep === 0) {
+    ui.chTitle.textContent = '🎓 TUTORIAL 1/2: BASIC POTENTIOMETER';
+    ui.chTarget.textContent = 'Move Wiper or press Q/E to balance Motors at 45–55%';
+    ui.chFill.style.width = `${Math.min(100, (state.challengeProgress / 2.5) * 100)}%`;
+    return;
+  }
+  if (state.tutorialStep === 1) {
+    ui.chTitle.textContent = '🎓 TUTORIAL 2/2: POLARITY PAIRING';
+    ui.chTarget.textContent = 'Place a ➕ Pos Block next to a ➖ Neg Block';
+    ui.chFill.style.width = '50%';
+    return;
+  }
+
   const ch = CHALLENGES[state.challengeIndex];
   if (ch) {
     const inRange = state.power > 0.5 && Math.abs(state.potentiometer - ch.targetB) <= 5;
@@ -514,7 +562,54 @@ canvas.addEventListener('click', (e) => {
     state.maxPower += 50;
     state.power = Math.min(state.maxPower, state.power + 20);
   }
+  // Tutorial Room progression
+  if (state.tutorialStep === 0) {
+    if (state.potentiometer >= 45 && state.potentiometer <= 55) {
+      state.challengeProgress += simDt;
+      if (state.challengeProgress >= 2.5) {
+        state.tutorialStep = 1;
+        state.challengeProgress = 0;
+        showBanner('🎓 Tutorial Step 2: Place ➕ and ➖ blocks adjacent to form an Ice Bridge!');
+      }
+    } else {
+      state.challengeProgress = 0;
+    }
+    updateHUD();
+    return;
+  }
+
+  if (state.tutorialStep === 1) {
+    // Advances automatically when player pairs + and - blocks (handled in click handler),
+    // or if they already have a paired block on the grid
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        if (getPolarityStatus(grid[r][c]) === 'paired') {
+          state.tutorialStep = 2;
+          state.challengeProgress = 0;
+          showBanner('🎉 Tutorial Complete! Welcome to Level 1: Bridge Calibration!');
+          updateHUD();
+          return;
+        }
+      }
+    }
+    updateHUD();
+    return;
+  }
+
   // Twin-Motor Voltage Challenge (requires electrical power to sync)
+  if (state.tutorialStep === 0) {
+    ui.chTitle.textContent = '🎓 TUTORIAL 1/2: BASIC POTENTIOMETER';
+    ui.chTarget.textContent = 'Move Wiper or press Q/E to balance Motors at 45–55%';
+    ui.chFill.style.width = `${Math.min(100, (state.challengeProgress / 2.5) * 100)}%`;
+    return;
+  }
+  if (state.tutorialStep === 1) {
+    ui.chTitle.textContent = '🎓 TUTORIAL 2/2: POLARITY PAIRING';
+    ui.chTarget.textContent = 'Place a ➕ Pos Block next to a ➖ Neg Block';
+    ui.chFill.style.width = '50%';
+    return;
+  }
+
   const ch = CHALLENGES[state.challengeIndex];
   if (ch) {
     const inRange = state.power > 0.5 && Math.abs(state.potentiometer - ch.targetB) <= 5;
@@ -644,7 +739,54 @@ function update(dt) {
     return;
   }
 
+  // Tutorial Room progression
+  if (state.tutorialStep === 0) {
+    if (state.potentiometer >= 45 && state.potentiometer <= 55) {
+      state.challengeProgress += simDt;
+      if (state.challengeProgress >= 2.5) {
+        state.tutorialStep = 1;
+        state.challengeProgress = 0;
+        showBanner('🎓 Tutorial Step 2: Place ➕ and ➖ blocks adjacent to form an Ice Bridge!');
+      }
+    } else {
+      state.challengeProgress = 0;
+    }
+    updateHUD();
+    return;
+  }
+
+  if (state.tutorialStep === 1) {
+    // Advances automatically when player pairs + and - blocks (handled in click handler),
+    // or if they already have a paired block on the grid
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        if (getPolarityStatus(grid[r][c]) === 'paired') {
+          state.tutorialStep = 2;
+          state.challengeProgress = 0;
+          showBanner('🎉 Tutorial Complete! Welcome to Level 1: Bridge Calibration!');
+          updateHUD();
+          return;
+        }
+      }
+    }
+    updateHUD();
+    return;
+  }
+
   // Twin-Motor Voltage Challenge (requires electrical power to sync)
+  if (state.tutorialStep === 0) {
+    ui.chTitle.textContent = '🎓 TUTORIAL 1/2: BASIC POTENTIOMETER';
+    ui.chTarget.textContent = 'Move Wiper or press Q/E to balance Motors at 45–55%';
+    ui.chFill.style.width = `${Math.min(100, (state.challengeProgress / 2.5) * 100)}%`;
+    return;
+  }
+  if (state.tutorialStep === 1) {
+    ui.chTitle.textContent = '🎓 TUTORIAL 2/2: POLARITY PAIRING';
+    ui.chTarget.textContent = 'Place a ➕ Pos Block next to a ➖ Neg Block';
+    ui.chFill.style.width = '50%';
+    return;
+  }
+
   const ch = CHALLENGES[state.challengeIndex];
   if (ch) {
     const inRange = state.power > 0.5 && Math.abs(state.potentiometer - ch.targetB) <= 5;
@@ -685,6 +827,19 @@ function updateHUD() {
   ui.weatherIcon.textContent = state.weather.icon;
   ui.weatherName.textContent = state.weather.name;
   ui.weatherEffect.textContent = state.weather.effect;
+
+  if (state.tutorialStep === 0) {
+    ui.chTitle.textContent = '🎓 TUTORIAL 1/2: BASIC POTENTIOMETER';
+    ui.chTarget.textContent = 'Move Wiper or press Q/E to balance Motors at 45–55%';
+    ui.chFill.style.width = `${Math.min(100, (state.challengeProgress / 2.5) * 100)}%`;
+    return;
+  }
+  if (state.tutorialStep === 1) {
+    ui.chTitle.textContent = '🎓 TUTORIAL 2/2: POLARITY PAIRING';
+    ui.chTarget.textContent = 'Place a ➕ Pos Block next to a ➖ Neg Block';
+    ui.chFill.style.width = '50%';
+    return;
+  }
 
   const ch = CHALLENGES[state.challengeIndex];
   if (ch) {
