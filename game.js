@@ -112,10 +112,10 @@ function initGame() {
   generateGrid();
   initSnow();
   updatePotentiometerUI();
-  // Twin-Motor Voltage Challenge
+  // Twin-Motor Voltage Challenge (requires electrical power to sync)
   const ch = CHALLENGES[state.challengeIndex];
   if (ch) {
-    const inRange = Math.abs(state.potentiometer - ch.targetB) <= 5;
+    const inRange = state.power > 0.5 && Math.abs(state.potentiometer - ch.targetB) <= 5;
     if (inRange) {
       state.challengeProgress += simDt;
       if (state.challengeProgress >= ch.duration) {
@@ -514,10 +514,10 @@ canvas.addEventListener('click', (e) => {
     state.maxPower += 50;
     state.power = Math.min(state.maxPower, state.power + 20);
   }
-  // Twin-Motor Voltage Challenge
+  // Twin-Motor Voltage Challenge (requires electrical power to sync)
   const ch = CHALLENGES[state.challengeIndex];
   if (ch) {
-    const inRange = Math.abs(state.potentiometer - ch.targetB) <= 5;
+    const inRange = state.power > 0.5 && Math.abs(state.potentiometer - ch.targetB) <= 5;
     if (inRange) {
       state.challengeProgress += simDt;
       if (state.challengeProgress >= ch.duration) {
@@ -608,11 +608,12 @@ function update(dt) {
 
   const pot = state.potentiometer / 100; // 0.0 to 1.0
 
-  // Power balance
-  const powerGen = (turbines * 2.4 * state.weather.windMult) + (geos * 3.2) + bridgePower + (pairedPolarity * 0.75) + 1.5;
-  const potDrain = 1.0 + pot * 4.5;
+  // Power balance (limited electrical energy — requires turbines, geo taps, or paired polarity)
+  const powerGen = (turbines * 2.1 * state.weather.windMult) + (geos * 3.0) + bridgePower + (pairedPolarity * 0.75);
+  const potDrain = 1.2 + pot * 4.8;
   const stabDrain = stabilizers * 1.4;
   const netPower = powerGen - potDrain - stabDrain;
+  state.netPower = netPower;
   state.power = Math.max(0, Math.min(state.maxPower, state.power + netPower * simDt));
 
   // Effective potentiometer (drops if out of power)
@@ -643,10 +644,10 @@ function update(dt) {
     return;
   }
 
-  // Twin-Motor Voltage Challenge
+  // Twin-Motor Voltage Challenge (requires electrical power to sync)
   const ch = CHALLENGES[state.challengeIndex];
   if (ch) {
-    const inRange = Math.abs(state.potentiometer - ch.targetB) <= 5;
+    const inRange = state.power > 0.5 && Math.abs(state.potentiometer - ch.targetB) <= 5;
     if (inRange) {
       state.challengeProgress += simDt;
       if (state.challengeProgress >= ch.duration) {
@@ -670,7 +671,10 @@ function update(dt) {
 
 function updateHUD() {
   ui.ice.textContent = Math.floor(state.ice);
-  ui.power.textContent = `${Math.floor(state.power)} / ${state.maxPower}`;
+  const net = state.netPower || 0;
+  const netStr = `${net >= 0 ? '+' : ''}${net.toFixed(1)}/s`;
+  ui.power.textContent = `${Math.floor(state.power)}/${state.maxPower} (${netStr})`;
+  ui.power.style.color = state.power < 15 ? '#ef4444' : net < 0 ? '#f59e0b' : '#e2f1ff';
   ui.heat.textContent = `${Math.round(state.heat)}%`;
   ui.stability.textContent = `${Math.round(state.stability)}%`;
   ui.day.textContent = `DAY ${state.day} / ${MAX_DAYS}`;
