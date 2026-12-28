@@ -83,6 +83,7 @@ const CHALLENGES = [
 let state = {};
 let grid = [];
 let snowflakes = [];
+let bridgePulses = [];
 let hoverTile = null;
 let lastTime = 0;
 let bannerTimer = 0;
@@ -484,6 +485,14 @@ canvas.addEventListener('click', (e) => {
       if (bestCrevasse) {
         bestCrevasse.structure = 'bridge';
         bestCrevasse.voltage = 50;
+        const { tileSize, startX, startY } = getGridMetrics();
+        bridgePulses.push({
+          x: startX + bestCrevasse.c * tileSize + tileSize / 2,
+          y: startY + bestCrevasse.r * tileSize + tileSize / 2,
+          life: 1.8,
+          maxLife: 1.8,
+          label: '⚡ STABLE BRIDGE!',
+        });
         showBanner('🌉 Opposite polarity paired! Ice Bridge formed across crevasse!');
       } else {
         showBanner('✅ Polarity blocks paired!');
@@ -918,6 +927,31 @@ function render(time, dt) {
         }
       }
     }
+  }
+
+  // Visual confirmation pulses for newly created stable bridges
+  for (let i = bridgePulses.length - 1; i >= 0; i--) {
+    const p = bridgePulses[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      bridgePulses.splice(i, 1);
+      continue;
+    }
+    const progress = 1 - p.life / p.maxLife;
+    const radius = 16 + progress * 44;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - progress);
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#a7f3d0';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.label, p.x, p.y - 18 - progress * 22);
+    ctx.restore();
   }
 
   // Snowfall particles
