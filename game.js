@@ -84,6 +84,7 @@ let state = {};
 let grid = [];
 let snowflakes = [];
 let bridgePulses = [];
+let movingObstacles = [];
 let hoverTile = null;
 let lastTime = 0;
 let bannerTimer = 0;
@@ -787,13 +788,58 @@ function update(dt) {
   const heatLoss = 2.4 * state.weather.heatLoss * levelHeatMult;
   state.heat = Math.max(0, Math.min(100, state.heat + (heatGen - heatLoss) * simDt));
 
-  // Level 2: Continuously moving shearing snow cornices hazard
+  // Level 2: Continuously moving shearing snow cornices hazard & obstacle spawning
   if (state.level >= 2) {
     state.corniceTimer -= simDt;
     if (state.corniceTimer <= 0) {
-      state.corniceTimer = 11 + Math.random() * 5;
-      state.stability = Math.max(0, state.stability - 6);
-      showBanner('❄️ Shearing Snow Cornice! Outer icefield strained (-6% Stability)');
+      state.corniceTimer = 9 + Math.random() * 5;
+      const fromLeft = Math.random() < 0.5;
+      movingObstacles.push({
+        x: fromLeft ? 10 : canvas.width - 10,
+        y: 80 + Math.random() * Math.max(120, canvas.height - 160),
+        vx: fromLeft ? (85 + Math.random() * 45) : -(85 + Math.random() * 45),
+        vy: (Math.random() - 0.5) * 20,
+        r: 14,
+      });
+      showBanner('❄️ Shearing Snow Cornice! Moving ice chunk approaching!');
+    }
+  }
+
+  // Collision detection between moving obstacles, bridges, and structures
+  const { tileSize, startX, startY } = getGridMetrics();
+  for (let i = movingObstacles.length - 1; i >= 0; i--) {
+    const ob = movingObstacles[i];
+    ob.x += ob.vx * simDt;
+    ob.y += ob.vy * simDt;
+
+    if (ob.x < -30 || ob.x > canvas.width + 30 || ob.y < -30 || ob.y > canvas.height + 30) {
+      movingObstacles.splice(i, 1);
+      continue;
+    }
+
+    // Check collision with grid structures / bridges
+    const c = Math.floor((ob.x - startX) / tileSize);
+    const r = Math.floor((ob.y - startY) / tileSize);
+    if (c >= 0 && c < GRID_COLS && r >= 0 && r < GRID_ROWS) {
+      const hitTile = grid[r][c];
+      if (hitTile.structure && hitTile.structure !== 'outpost') {
+        const hitX = startX + c * tileSize + tileSize / 2;
+        const hitY = startY + r * tileSize + tileSize / 2;
+        if (hitTile.structure === 'bridge') {
+          const bridgesStable = state.potentiometer >= 45 && state.potentiometer <= 55;
+          if (bridgesStable) {
+            state.ice += 5;
+            bridgePulses.push({ x: hitX, y: hitY, life: 1.2, maxLife: 1.2, label: '🛡️ DEFLECTED (+5 ❄️)' });
+          } else {
+            state.stability = Math.max(0, state.stability - 8);
+            bridgePulses.push({ x: hitX, y: hitY, life: 1.4, maxLife: 1.4, label: '⚠️ BRIDGE HIT (-8%)', color: '#ef4444' });
+          }
+        } else {
+          state.stability = Math.max(0, state.stability - 5);
+          bridgePulses.push({ x: hitX, y: hitY, life: 1.4, maxLife: 1.4, label: '💥 IMPACT (-5%)', color: '#ef4444' });
+        }
+        movingObstacles.splice(i, 1);
+      }
     }
   }
 
@@ -1210,6 +1256,23 @@ function render(time, dt) {
         }
       }
     }
+  }
+
+  // Draw moving shearing cornice obstacles
+  for (const ob of movingObstacles) {
+    ctx.save();
+    ctx.fillStyle = '#bae6fd';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ob.x, ob.y, ob.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🧊', ob.x, ob.y);
+    ctx.restore();
   }
 
   // Visual confirmation pulses for newly created stable bridges
