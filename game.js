@@ -477,16 +477,146 @@ function endGame(victory, reason) {
 }
 
 // Rendering
+function drawAlpineBackground(time) {
+  const w = canvas.width;
+  const h = canvas.height;
+
+  // 1. Deep Alpine Twilight Sky
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+  skyGrad.addColorStop(0, '#040c18');
+  skyGrad.addColorStop(0.45, '#0b2239');
+  skyGrad.addColorStop(1, '#153b5c');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle Aurora Borealis
+  const auroraGrad = ctx.createLinearGradient(0, h * 0.05, w, h * 0.35);
+  auroraGrad.addColorStop(0, 'rgba(16, 185, 129, 0.04)');
+  auroraGrad.addColorStop(0.5, 'rgba(56, 189, 248, 0.10)');
+  auroraGrad.addColorStop(1, 'rgba(16, 185, 129, 0.03)');
+  ctx.fillStyle = auroraGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.18);
+  for (let x = 0; x <= w; x += 60) {
+    const wave = Math.sin(x * 0.004 + time * 0.0006) * 22;
+    ctx.lineTo(x, h * 0.16 + wave);
+  }
+  ctx.lineTo(w, h * 0.38);
+  ctx.lineTo(0, h * 0.38);
+  ctx.closePath();
+  ctx.fill();
+
+  // 2. Distant Snowy Mountain Range
+  ctx.fillStyle = '#102a43';
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.65);
+  const farPeaks = [
+    [0.08, 0.32], [0.18, 0.44], [0.30, 0.24], [0.42, 0.42],
+    [0.55, 0.20], [0.68, 0.38], [0.80, 0.26], [0.92, 0.40], [1.0, 0.30]
+  ];
+  for (const [px, py] of farPeaks) {
+    ctx.lineTo(w * px, h * py);
+  }
+  ctx.lineTo(w, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Snow caps on distant peaks
+  ctx.fillStyle = 'rgba(224, 242, 254, 0.25)';
+  for (let i = 0; i < farPeaks.length - 1; i += 2) {
+    const [px, py] = farPeaks[i];
+    ctx.beginPath();
+    ctx.moveTo(w * px, h * py);
+    ctx.lineTo(w * (px - 0.04), h * (py + 0.09));
+    ctx.lineTo(w * (px + 0.045), h * (py + 0.08));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 3. Sweeping Glaciers flowing between valleys
+  const glacierGrad = ctx.createLinearGradient(0, h * 0.35, 0, h * 0.85);
+  glacierGrad.addColorStop(0, 'rgba(125, 211, 252, 0.35)');
+  glacierGrad.addColorStop(1, 'rgba(14, 165, 233, 0.12)');
+  ctx.fillStyle = glacierGrad;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.22, h * 0.42);
+  ctx.quadraticCurveTo(w * 0.35, h * 0.58, w * 0.48, h * 0.78);
+  ctx.lineTo(w * 0.68, h * 0.78);
+  ctx.quadraticCurveTo(w * 0.58, h * 0.55, w * 0.64, h * 0.38);
+  ctx.closePath();
+  ctx.fill();
+
+  // 4. Midground Snow-Covered Cliffs (Left & Right)
+  ctx.fillStyle = '#0c1f33';
+  // Left cliff
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.42);
+  ctx.lineTo(w * 0.14, h * 0.48);
+  ctx.lineTo(w * 0.19, h * 0.72);
+  ctx.lineTo(w * 0.12, h);
+  ctx.lineTo(0, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Left cliff snow cornice
+  ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.41);
+  ctx.lineTo(w * 0.145, h * 0.475);
+  ctx.lineTo(w * 0.13, h * 0.50);
+  ctx.lineTo(0, h * 0.44);
+  ctx.closePath();
+  ctx.fill();
+
+  // Right cliff
+  ctx.fillStyle = '#0c1f33';
+  ctx.beginPath();
+  ctx.moveTo(w, h * 0.38);
+  ctx.lineTo(w * 0.85, h * 0.46);
+  ctx.lineTo(w * 0.80, h * 0.74);
+  ctx.lineTo(w * 0.88, h);
+  ctx.lineTo(w, h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Right cliff snow cornice
+  ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
+  ctx.beginPath();
+  ctx.moveTo(w, h * 0.37);
+  ctx.lineTo(w * 0.845, h * 0.455);
+  ctx.lineTo(w * 0.86, h * 0.48);
+  ctx.lineTo(w, h * 0.40);
+  ctx.closePath();
+  ctx.fill();
+
+  // 5. Arched Ice Bridges spanning the glacial valley
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.14, h * 0.58);
+  ctx.quadraticCurveTo(w * 0.50, h * 0.46, w * 0.85, h * 0.56);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.16, h * 0.60);
+  ctx.quadraticCurveTo(w * 0.50, h * 0.49, w * 0.83, h * 0.58);
+  ctx.stroke();
+
+  // 6. Frozen Surroundings Mist
+  const mistGrad = ctx.createLinearGradient(0, h * 0.72, 0, h);
+  mistGrad.addColorStop(0, 'rgba(186, 230, 253, 0)');
+  mistGrad.addColorStop(1, 'rgba(186, 230, 253, 0.14)');
+  ctx.fillStyle = mistGrad;
+  ctx.fillRect(0, h * 0.72, w, h * 0.28);
+}
+
 function render(time, dt) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Subtle aurora glow
-  const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-  grad.addColorStop(0, 'rgba(16, 185, 129, 0.06)');
-  grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.04)');
-  grad.addColorStop(1, 'rgba(14, 165, 233, 0.08)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawAlpineBackground(time);
 
   // Draw Grid
   const { tileSize, startX, startY } = getGridMetrics();
@@ -497,11 +627,11 @@ function render(time, dt) {
       const y = startY + r * tileSize;
       const pad = 2;
 
-      // Base tile color
-      let fill = '#13314d';
-      if (tile.terrain === 'crystal') fill = '#164266';
-      if (tile.terrain === 'vent') fill = '#332222';
-      if (tile.terrain === 'crevasse') fill = '#050d17';
+      // Base tile color (semi-translucent to blend with alpine backdrop)
+      let fill = 'rgba(19, 49, 77, 0.78)';
+      if (tile.terrain === 'crystal') fill = 'rgba(22, 66, 102, 0.82)';
+      if (tile.terrain === 'vent') fill = 'rgba(51, 34, 34, 0.82)';
+      if (tile.terrain === 'crevasse') fill = 'rgba(5, 13, 23, 0.88)';
 
       ctx.fillStyle = fill;
       ctx.beginPath();
