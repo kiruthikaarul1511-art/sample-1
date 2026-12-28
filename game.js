@@ -106,6 +106,7 @@ function initGame() {
     weatherTimer: 16,
     tutorialStep: 0, // 0 = balance potentiometer, 1 = pair + and - blocks, 2 = complete
     level: 1,
+    corniceTimer: 12,
     bridgesMilestoneDone: false,
     challengeIndex: 0,
     challengeProgress: 0,
@@ -783,6 +784,16 @@ function update(dt) {
   const heatGen = effectivePot * 5.2 + geos * 0.8 + bridgeHeat;
   const heatLoss = 2.4 * state.weather.heatLoss * levelHeatMult;
   state.heat = Math.max(0, Math.min(100, state.heat + (heatGen - heatLoss) * simDt));
+
+  // Level 2: Continuously moving shearing snow cornices hazard
+  if (state.level >= 2) {
+    state.corniceTimer -= simDt;
+    if (state.corniceTimer <= 0) {
+      state.corniceTimer = 11 + Math.random() * 5;
+      state.stability = Math.max(0, state.stability - 6);
+      showBanner('❄️ Shearing Snow Cornice! Outer icefield strained (-6% Stability)');
+    }
+  }
 
   // Glacier Stability balance
   const meltRate = (Math.max(0, (effectivePot - 0.55) * 4.8) + bridgeMelt + (conflictPolarity * 0.35)) * state.weather.meltMult;
