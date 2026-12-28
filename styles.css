@@ -153,6 +153,47 @@ body {
   cursor: crosshair;
 }
 
+#challenge-hud {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  background: rgba(7, 19, 31, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 8px;
+  padding: 8px 12px;
+  min-width: 245px;
+  z-index: 14;
+  backdrop-filter: blur(6px);
+}
+
+.ch-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  letter-spacing: 0.6px;
+}
+
+.ch-target {
+  font-size: 11px;
+  color: var(--text-main);
+  margin: 3px 0 6px;
+}
+
+.ch-bar {
+  width: 100%;
+  height: 6px;
+  background: #0f172a;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.ch-fill {
+  width: 0%;
+  height: 100%;
+  background: #10b981;
+  transition: width 0.1s linear;
+}
+
 #tile-tooltip {
   position: absolute;
   pointer-events: none;

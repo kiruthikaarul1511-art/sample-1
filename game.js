@@ -28,6 +28,9 @@ const ui = {
   buildHint: document.getElementById('build-hint'),
   tooltip: document.getElementById('tile-tooltip'),
   eventBanner: document.getElementById('event-banner'),
+  chTitle: document.getElementById('ch-title'),
+  chTarget: document.getElementById('ch-target'),
+  chFill: document.getElementById('ch-fill'),
   btnPause: document.getElementById('btn-pause'),
   btnSpeed: document.getElementById('btn-speed'),
   btnHelp: document.getElementById('btn-help'),
@@ -61,6 +64,19 @@ const WEATHERS = [
   { id: 'glare', name: 'SOLAR GLARE', icon: '☀️', effect: 'Glacier Melt +50%, Heat loss -20%', heatLoss: 0.8, windMult: 0.8, meltMult: 1.5 },
 ];
 
+const CHALLENGES = [
+  { name: 'Bridge Calibration', targetB: 50, duration: 5 },
+  { name: 'Thermal Surge', targetB: 65, duration: 6 },
+  { name: 'Cryo Lock', targetB: 30, duration: 6 },
+  { name: 'Glacier Equilibrium', targetB: 48, duration: 6 },
+  { name: 'High-Voltage Arc', targetB: 75, duration: 6 },
+  { name: 'Deep Freeze', targetB: 25, duration: 6 },
+  { name: 'Twin-Motor Sync', targetB: 52, duration: 7 },
+  { name: 'Vent Boost', targetB: 60, duration: 7 },
+  { name: 'Crevasse Seal', targetB: 40, duration: 7 },
+  { name: 'Final Stabilization', targetB: 50, duration: 8 },
+];
+
 // Game State
 let state = {};
 let grid = [];
@@ -85,12 +101,36 @@ function initGame() {
     selectedTool: 'inspect',
     weather: WEATHERS[0],
     weatherTimer: 16,
+    challengeIndex: 0,
+    challengeProgress: 0,
     gameOver: false,
   };
 
   generateGrid();
   initSnow();
   updatePotentiometerUI();
+  // Twin-Motor Voltage Challenge
+  const ch = CHALLENGES[state.challengeIndex];
+  if (ch) {
+    const inRange = Math.abs(state.potentiometer - ch.targetB) <= 5;
+    if (inRange) {
+      state.challengeProgress += simDt;
+      if (state.challengeProgress >= ch.duration) {
+        state.ice += 15;
+        state.stability = Math.min(100, state.stability + 10);
+        showBanner(`🎯 Challenge "${ch.name}" Complete! +15 ❄️, +10% Stability`);
+        state.challengeIndex += 1;
+        state.challengeProgress = 0;
+        if (state.challengeIndex >= CHALLENGES.length) {
+          endGame(true, 'All 10 Twin-Motor Voltage Challenges Completed! The Glacier is stabilized.');
+          return;
+        }
+      }
+    } else {
+      state.challengeProgress = Math.max(0, state.challengeProgress - simDt * 0.4);
+    }
+  }
+
   updateHUD();
   showBanner('Expedition Day 1 — Regulate the Potentiometer to survive!');
 }
@@ -400,6 +440,28 @@ canvas.addEventListener('click', (e) => {
     state.maxPower += 50;
     state.power = Math.min(state.maxPower, state.power + 20);
   }
+  // Twin-Motor Voltage Challenge
+  const ch = CHALLENGES[state.challengeIndex];
+  if (ch) {
+    const inRange = Math.abs(state.potentiometer - ch.targetB) <= 5;
+    if (inRange) {
+      state.challengeProgress += simDt;
+      if (state.challengeProgress >= ch.duration) {
+        state.ice += 15;
+        state.stability = Math.min(100, state.stability + 10);
+        showBanner(`🎯 Challenge "${ch.name}" Complete! +15 ❄️, +10% Stability`);
+        state.challengeIndex += 1;
+        state.challengeProgress = 0;
+        if (state.challengeIndex >= CHALLENGES.length) {
+          endGame(true, 'All 10 Twin-Motor Voltage Challenges Completed! The Glacier is stabilized.');
+          return;
+        }
+      }
+    } else {
+      state.challengeProgress = Math.max(0, state.challengeProgress - simDt * 0.4);
+    }
+  }
+
   updateHUD();
 });
 
@@ -501,6 +563,28 @@ function update(dt) {
     return;
   }
 
+  // Twin-Motor Voltage Challenge
+  const ch = CHALLENGES[state.challengeIndex];
+  if (ch) {
+    const inRange = Math.abs(state.potentiometer - ch.targetB) <= 5;
+    if (inRange) {
+      state.challengeProgress += simDt;
+      if (state.challengeProgress >= ch.duration) {
+        state.ice += 15;
+        state.stability = Math.min(100, state.stability + 10);
+        showBanner(`🎯 Challenge "${ch.name}" Complete! +15 ❄️, +10% Stability`);
+        state.challengeIndex += 1;
+        state.challengeProgress = 0;
+        if (state.challengeIndex >= CHALLENGES.length) {
+          endGame(true, 'All 10 Twin-Motor Voltage Challenges Completed! The Glacier is stabilized.');
+          return;
+        }
+      }
+    } else {
+      state.challengeProgress = Math.max(0, state.challengeProgress - simDt * 0.4);
+    }
+  }
+
   updateHUD();
 }
 
@@ -517,6 +601,14 @@ function updateHUD() {
   ui.weatherIcon.textContent = state.weather.icon;
   ui.weatherName.textContent = state.weather.name;
   ui.weatherEffect.textContent = state.weather.effect;
+
+  const ch = CHALLENGES[state.challengeIndex];
+  if (ch) {
+    const targetA = 100 - ch.targetB;
+    ui.chTitle.textContent = `🎯 CHALLENGE ${state.challengeIndex + 1}/${CHALLENGES.length}: ${ch.name.toUpperCase()}`;
+    ui.chTarget.textContent = `Target: Motor A ${targetA}% / Motor B ${ch.targetB}% (±5%)`;
+    ui.chFill.style.width = `${Math.min(100, (state.challengeProgress / ch.duration) * 100)}%`;
+  }
 }
 
 function showBanner(msg) {
