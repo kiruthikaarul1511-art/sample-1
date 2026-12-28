@@ -15,6 +15,7 @@ const ui = {
   weatherEffect: document.getElementById('weather-effect'),
   potSlider: document.getElementById('pot-slider'),
   potReadout: document.getElementById('pot-readout'),
+  motorSplit: document.getElementById('motor-split'),
   dialNeedle: document.getElementById('dial-needle'),
   potDial: document.getElementById('pot-dial'),
   buildButtons: document.querySelectorAll('.build-btn'),
@@ -166,6 +167,12 @@ function updatePotentiometerUI() {
   }
   ui.potReadout.textContent = `${p}% • ${zone}`;
   ui.potReadout.style.color = color;
+
+  const motorA = 100 - p;
+  const motorB = p;
+  const stable = p >= 45 && p <= 55;
+  ui.motorSplit.textContent = `Motor A: ${motorA}% • Motor B: ${motorB}% • Bridges: ${stable ? 'STABLE' : 'UNSTABLE'}`;
+  ui.motorSplit.style.color = stable ? '#10b981' : '#f59e0b';
 }
 
 ui.potSlider.addEventListener('input', (e) => setPotentiometer(Number(e.target.value)));
@@ -410,9 +417,14 @@ function update(dt) {
       else if (t.structure === 'stabilizer') stabilizers++;
       else if (t.structure === 'bridge') {
         const v = (t.voltage || 50) / 100;
-        bridgePower += 0.3 + v * 1.4;
-        bridgeHeat += v * 0.6;
-        if (v > 0.7) bridgeMelt += 0.35;
+        const bridgesStable = state.potentiometer >= 45 && state.potentiometer <= 55;
+        if (bridgesStable) {
+          bridgePower += 0.6 + v * 1.4;
+          bridgeHeat += v * 0.6;
+        } else {
+          bridgePower += 0.15;
+          bridgeMelt += 0.55;
+        }
       }
     }
   }
@@ -699,11 +711,11 @@ function render(time, dt) {
         ctx.font = `${Math.floor(tileSize * 0.48)}px sans-serif`;
         ctx.fillText(s.icon, x + tileSize / 2, y + tileSize / 2);
 
-        // Voltage arc indicator for Crevasse Bridge
+        // Voltage arc indicator for Crevasse Bridge (reflects Motor A/B sync)
         if (tile.structure === 'bridge') {
-          const v = tile.voltage || 50;
-          ctx.strokeStyle = v === 25 ? '#38bdf8' : v === 50 ? '#10b981' : '#f59e0b';
-          ctx.lineWidth = 2.5;
+          const bridgesStable = state.potentiometer >= 45 && state.potentiometer <= 55;
+          ctx.strokeStyle = bridgesStable ? '#10b981' : (Math.sin(time * 0.02) > 0 ? '#ef4444' : '#f59e0b');
+          ctx.lineWidth = bridgesStable ? 3 : 2;
           ctx.beginPath();
           ctx.moveTo(x + 6, y + tileSize - 8);
           ctx.quadraticCurveTo(x + tileSize / 2, y + tileSize - 16, x + tileSize - 6, y + tileSize - 8);
