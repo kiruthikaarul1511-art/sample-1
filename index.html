@@ -109,7 +109,23 @@
               <span class="z-opt">BRIDGE SYNC (45-55%)</span>
               <span class="z-hot">OVERDRIVE (70-100%)</span>
             </div>
-            <div class="pot-hint" id="motor-split">Motor A: 50% • Motor B: 50% • Bridges: STABLE</div>
+            <div class="motor-indicators">
+              <div class="motor-box">
+                <div class="motor-label">
+                  <span>⚙️ MOTOR A</span>
+                  <span id="motor-a-val">50%</span>
+                </div>
+                <div class="motor-bar"><div class="motor-fill motor-a-fill" id="motor-a-fill"></div></div>
+              </div>
+              <div class="motor-box">
+                <div class="motor-label">
+                  <span>⚙️ MOTOR B</span>
+                  <span id="motor-b-val">50%</span>
+                </div>
+                <div class="motor-bar"><div class="motor-fill motor-b-fill" id="motor-b-fill"></div></div>
+              </div>
+            </div>
+            <div class="pot-hint" id="motor-split">Bridges: STABLE (45–55% Sync)</div>
           </div>
         </div>
       </section>

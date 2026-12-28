@@ -18,6 +18,10 @@ const ui = {
   wiperContact: document.getElementById('wiper-contact'),
   potReadout: document.getElementById('pot-readout'),
   motorSplit: document.getElementById('motor-split'),
+  motorAVal: document.getElementById('motor-a-val'),
+  motorAFill: document.getElementById('motor-a-fill'),
+  motorBVal: document.getElementById('motor-b-val'),
+  motorBFill: document.getElementById('motor-b-fill'),
   dialNeedle: document.getElementById('dial-needle'),
   potDial: document.getElementById('pot-dial'),
   buildButtons: document.querySelectorAll('.build-btn'),
@@ -174,7 +178,11 @@ function updatePotentiometerUI() {
   const motorA = 100 - p;
   const motorB = p;
   const stable = p >= 45 && p <= 55;
-  ui.motorSplit.textContent = `Motor A: ${motorA}% • Motor B: ${motorB}% • Bridges: ${stable ? 'STABLE' : 'UNSTABLE'}`;
+  ui.motorAVal.textContent = `${motorA}%`;
+  ui.motorAFill.style.width = `${motorA}%`;
+  ui.motorBVal.textContent = `${motorB}%`;
+  ui.motorBFill.style.width = `${motorB}%`;
+  ui.motorSplit.textContent = `Bridges: ${stable ? 'STABLE (45–55% Sync)' : 'UNSTABLE — Balance Motors!'}`;
   ui.motorSplit.style.color = stable ? '#10b981' : '#f59e0b';
 }
 
