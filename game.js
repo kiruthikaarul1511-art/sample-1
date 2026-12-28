@@ -193,13 +193,13 @@ function initGame() {
     selectedTool: 'inspect',
     weather: WEATHERS[0],
     weatherTimer: 16,
-    tutorialStep: 0, // 0 = balance potentiometer, 1 = pair + and - blocks, 2 = complete
-    level: 1,
+    tutorialStep: 2, // Start directly in Level 2
+    level: 2,
     score: 0,
     elapsedTime: 0,
     corniceTimer: 12,
     bridgesMilestoneDone: false,
-    challengeIndex: 0,
+    challengeIndex: 3,
     challengeProgress: 0,
     gameOver: false,
   };
