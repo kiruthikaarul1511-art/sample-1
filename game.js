@@ -497,6 +497,17 @@ canvas.addEventListener('click', (e) => {
       } else {
         showBanner('✅ Polarity blocks paired!');
       }
+    } else if (getPolarityStatus(tile) === 'conflict') {
+      const { tileSize, startX, startY } = getGridMetrics();
+      bridgePulses.push({
+        x: startX + tile.c * tileSize + tileSize / 2,
+        y: startY + tile.r * tileSize + tileSize / 2,
+        life: 1.8,
+        maxLife: 1.8,
+        label: '⚠️ POLARITY CONFLICT!',
+        color: '#ef4444',
+      });
+      showBanner('⚠️ Polarity Conflict! Same-polarity blocks drain Glacier Stability!');
     }
   }
   if (tool === 'capacitor') {
@@ -916,6 +927,10 @@ function render(time, dt) {
           ctx.moveTo(x + 6, y + tileSize - 8);
           ctx.quadraticCurveTo(x + tileSize / 2, y + tileSize - 16, x + tileSize - 6, y + tileSize - 8);
           ctx.stroke();
+          if (!bridgesStable) {
+            ctx.font = '12px sans-serif';
+            ctx.fillText('⚠️', x + tileSize - 12, y + 12);
+          }
         }
 
         // Polarity Block pairing indicator
@@ -924,6 +939,10 @@ function render(time, dt) {
           ctx.strokeStyle = pStatus === 'paired' ? '#10b981' : pStatus === 'conflict' ? '#ef4444' : '#f59e0b';
           ctx.lineWidth = 2;
           ctx.strokeRect(x + 5, y + 5, tileSize - 10, tileSize - 10);
+          if (pStatus === 'conflict') {
+            ctx.font = '12px sans-serif';
+            ctx.fillText('⚠️', x + tileSize - 12, y + 12);
+          }
         }
       }
     }
@@ -941,13 +960,13 @@ function render(time, dt) {
     const radius = 16 + progress * 44;
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - progress);
-    ctx.strokeStyle = '#10b981';
+    ctx.strokeStyle = p.color || '#10b981';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = '#a7f3d0';
+    ctx.fillStyle = p.color ? '#fecaca' : '#a7f3d0';
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(p.label, p.x, p.y - 18 - progress * 22);
