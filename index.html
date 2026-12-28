@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glacier Potentiometer — Alpine Resource Management</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top HUD -->
+    <header id="hud-top">
+      <div class="brand">
+        <span class="brand-icon">🏔️</span>
+        <div>
+          <h1>GLACIER POTENTIOMETER</h1>
+          <span class="subtitle">Alpine Outpost #04 • Icefield Telemetry</span>
+        </div>
+      </div>
+
+      <div class="resource-bar">
+        <div class="res-pill" title="Ice Cores — Used to build structures">
+          <span class="res-icon">❄️</span>
+          <div class="res-info">
+            <span class="res-label">ICE CORES</span>
+            <span class="res-value" id="val-ice">40</span>
+          </div>
+        </div>
+
+        <div class="res-pill" title="Stored Electrical Charge">
+          <span class="res-icon">⚡</span>
+          <div class="res-info">
+            <span class="res-label">POWER</span>
+            <span class="res-value" id="val-power">60 / 100</span>
+          </div>
+        </div>
+
+        <div class="res-pill" title="Outpost Core Temperature (0% = Freeze-out)">
+          <span class="res-icon">🔥</span>
+          <div class="res-info">
+            <span class="res-label">CORE HEAT</span>
+            <span class="res-value" id="val-heat">75%</span>
+          </div>
+        </div>
+
+        <div class="res-pill" title="Icefield Structural Integrity (0% = Collapse)">
+          <span class="res-icon">🧊</span>
+          <div class="res-info">
+            <span class="res-label">STABILITY</span>
+            <span class="res-value" id="val-stability">90%</span>
+          </div>
+        </div>
+
+        <div class="res-pill accent" title="Survive 10 Days to complete the expedition">
+          <span class="res-icon">📡</span>
+          <div class="res-info">
+            <span class="res-label">EXPEDITION</span>
+            <span class="res-value" id="val-day">DAY 1 / 10</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="weather-badge" id="weather-badge">
+        <span id="weather-icon">🌨️</span>
+        <div>
+          <div id="weather-name">CLEAR FROST</div>
+          <div id="weather-effect">Normal conditions</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main 2D Canvas Area -->
+    <main id="viewport">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Floating Tile Inspector -->
+      <div id="tile-tooltip" class="hidden"></div>
+
+      <!-- Event Banner -->
+      <div id="event-banner" class="hidden"></div>
+    </main>
+
+    <!-- Bottom Control Deck -->
+    <footer id="control-deck">
+      <!-- Glacier Potentiometer Dial -->
+      <section class="pot-panel">
+        <div class="pot-header">
+          <span class="pot-title">GLACIER POTENTIOMETER</span>
+          <span class="pot-readout" id="pot-readout">50% • OPTIMAL</span>
+        </div>
+        <div class="pot-controls">
+          <div class="dial-wrap" id="pot-dial" title="Drag or use Q / E keys to adjust">
+            <div class="dial-ring">
+              <div class="dial-needle" id="dial-needle"></div>
+              <div class="dial-center"></div>
+            </div>
+          </div>
+          <div class="slider-wrap">
+            <input type="range" id="pot-slider" min="0" max="100" value="50" />
+            <div class="zone-labels">
+              <span class="z-cold">CRYO (0-35%)</span>
+              <span class="z-opt">OPTIMAL (35-70%)</span>
+              <span class="z-hot">OVERDRIVE (70-100%)</span>
+            </div>
+            <div class="pot-hint">Keys: <kbd>Q</kbd> / <kbd>E</kbd> • Balances Heat vs. Glacier Melt</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Build & Action Bar -->
+      <section class="build-panel">
+        <div class="build-header">
+          <span>OUTPOST CONSTRUCTION</span>
+          <span class="build-hint" id="build-hint">Select a structure, then click an icefield tile</span>
+        </div>
+        <div class="build-buttons" id="build-buttons">
+          <button class="build-btn active" data-tool="inspect" title="Inspect tiles without building (Esc)">
+            <span class="b-icon">🔍</span>
+            <span class="b-name">Inspect</span>
+            <span class="b-cost">Free</span>
+          </button>
+          <button class="build-btn" data-tool="drill" title="Mines Ice Cores from Crystal Veins">
+            <span class="b-icon">⛏️</span>
+            <span class="b-name">Ice Drill</span>
+            <span class="b-cost">15 ❄️</span>
+          </button>
+          <button class="build-btn" data-tool="turbine" title="Generates Power (boosted in Gales/Blizzards)">
+            <span class="b-icon">🌬️</span>
+            <span class="b-name">Wind Turbine</span>
+            <span class="b-cost">20 ❄️</span>
+          </button>
+          <button class="build-btn" data-tool="geothermal" title="Place on Geothermal Vents for steady Power + Heat">
+            <span class="b-icon">🌋</span>
+            <span class="b-name">Geo Tap</span>
+            <span class="b-cost">30 ❄️</span>
+          </button>
+          <button class="build-btn" data-tool="stabilizer" title="Uses Power to reinforce Glacier Stability">
+            <span class="b-icon">🛡️</span>
+            <span class="b-name">Stabilizer</span>
+            <span class="b-cost">25 ❄️</span>
+          </button>
+          <button class="build-btn" data-tool="capacitor" title="Increases Max Power storage by +50">
+            <span class="b-icon">🔋</span>
+            <span class="b-name">Capacitor</span>
+            <span class="b-cost">20 ❄️</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Speed & Pause -->
+      <section class="sys-panel">
+        <button id="btn-pause" class="sys-btn">⏸️ Pause</button>
+        <button id="btn-speed" class="sys-btn">⏩ 1x</button>
+        <button id="btn-help" class="sys-btn">❓ Guide</button>
+      </section>
+    </footer>
+
+    <!-- Start / End / Help Modal -->
+    <div id="modal-overlay" class="modal-overlay">
+      <div class="modal-card">
+        <h2 id="modal-title">🏔️ GLACIER POTENTIOMETER</h2>
+        <p id="modal-desc">
+          You command <strong>Alpine Outpost #04</strong> on a volatile frozen icefield.
+          Regulate the <strong>Glacier Potentiometer</strong> to keep your outpost warm without melting the ice beneath your feet.
+        </p>
+        <ul class="modal-list" id="modal-list">
+          <li><strong>Potentiometer (Q / E or Dial):</strong> Low = saves power &amp; ice, but Core Heat drops. High = boosts Heat &amp; Drills, but drains Power &amp; melts Glacier Stability.</li>
+          <li><strong>Build Structures:</strong> Place <em>Ice Drills</em> on 💎 Crystal Veins, <em>Geo Taps</em> on 🔥 Vents, and <em>Wind Turbines</em> anywhere on solid ice.</li>
+          <li><strong>Goal:</strong> Survive <strong>10 Alpine Days</strong> without letting Core Heat or Glacier Stability reach 0%.</li>
+        </ul>
+        <div class="modal-actions">
+          <button id="modal-primary-btn" class="primary-btn">START EXPEDITION</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

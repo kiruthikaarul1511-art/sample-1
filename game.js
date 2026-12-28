@@ -1,0 +1,580 @@
+// Glacier Potentiometer — 2D Alpine Resource Management Game
+
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+
+// UI Elements
+const ui = {
+  ice: document.getElementById('val-ice'),
+  power: document.getElementById('val-power'),
+  heat: document.getElementById('val-heat'),
+  stability: document.getElementById('val-stability'),
+  day: document.getElementById('val-day'),
+  weatherIcon: document.getElementById('weather-icon'),
+  weatherName: document.getElementById('weather-name'),
+  weatherEffect: document.getElementById('weather-effect'),
+  potSlider: document.getElementById('pot-slider'),
+  potReadout: document.getElementById('pot-readout'),
+  dialNeedle: document.getElementById('dial-needle'),
+  potDial: document.getElementById('pot-dial'),
+  buildButtons: document.querySelectorAll('.build-btn'),
+  buildHint: document.getElementById('build-hint'),
+  tooltip: document.getElementById('tile-tooltip'),
+  eventBanner: document.getElementById('event-banner'),
+  btnPause: document.getElementById('btn-pause'),
+  btnSpeed: document.getElementById('btn-speed'),
+  btnHelp: document.getElementById('btn-help'),
+  modal: document.getElementById('modal-overlay'),
+  modalTitle: document.getElementById('modal-title'),
+  modalDesc: document.getElementById('modal-desc'),
+  modalList: document.getElementById('modal-list'),
+  modalBtn: document.getElementById('modal-primary-btn'),
+};
+
+// Constants
+const GRID_COLS = 12;
+const GRID_ROWS = 7;
+const DAY_DURATION = 22; // seconds per alpine day
+const MAX_DAYS = 10;
+
+const STRUCTURES = {
+  outpost: { name: 'Alpine Outpost', icon: '🏠', cost: 0, desc: 'Central command & thermal core.' },
+  drill: { name: 'Ice Drill', icon: '⛏️', cost: 15, desc: 'Extracts Ice Cores. +2x output on Crystal Veins.' },
+  turbine: { name: 'Wind Turbine', icon: '🌬️', cost: 20, desc: 'Generates Power. Boosted in Gales & Blizzards.' },
+  geothermal: { name: 'Geo Tap', icon: '🌋', cost: 30, desc: 'Must be on a Geothermal Vent. Steady Power + Heat.' },
+  stabilizer: { name: 'Cryo-Stabilizer', icon: '🛡️', cost: 25, desc: 'Uses Power to reinforce Glacier Stability.' },
+  capacitor: { name: 'Capacitor Bank', icon: '🔋', cost: 20, desc: 'Increases Max Power storage by +50.' },
+};
+
+const WEATHERS = [
+  { id: 'clear', name: 'CLEAR FROST', icon: '🌨️', effect: 'Normal conditions', heatLoss: 1.0, windMult: 1.0, meltMult: 1.0 },
+  { id: 'gale', name: 'ALPINE GALE', icon: '💨', effect: 'Wind +60%, Heat loss +25%', heatLoss: 1.25, windMult: 1.6, meltMult: 0.9 },
+  { id: 'blizzard', name: 'WHITEOUT BLIZZARD', icon: '❄️', effect: 'Wind +100%, Heat loss +60%', heatLoss: 1.6, windMult: 2.0, meltMult: 0.7 },
+  { id: 'glare', name: 'SOLAR GLARE', icon: '☀️', effect: 'Glacier Melt +50%, Heat loss -20%', heatLoss: 0.8, windMult: 0.8, meltMult: 1.5 },
+];
+
+// Game State
+let state = {};
+let grid = [];
+let snowflakes = [];
+let hoverTile = null;
+let lastTime = 0;
+let bannerTimer = 0;
+
+function initGame() {
+  state = {
+    running: true,
+    paused: false,
+    speed: 1,
+    day: 1,
+    dayProgress: 0,
+    ice: 45,
+    power: 65,
+    maxPower: 100,
+    heat: 78,
+    stability: 92,
+    potentiometer: 50, // 0..100
+    selectedTool: 'inspect',
+    weather: WEATHERS[0],
+    weatherTimer: 16,
+    gameOver: false,
+  };
+
+  generateGrid();
+  initSnow();
+  updatePotentiometerUI();
+  updateHUD();
+  showBanner('Expedition Day 1 — Regulate the Potentiometer to survive!');
+}
+
+function generateGrid() {
+  grid = [];
+  const centerC = Math.floor(GRID_COLS / 2);
+  const centerR = Math.floor(GRID_ROWS / 2);
+
+  for (let r = 0; r < GRID_ROWS; r++) {
+    const row = [];
+    for (let c = 0; c < GRID_COLS; c++) {
+      let terrain = 'ice';
+      const rand = Math.random();
+      if (r === centerR && c === centerC) {
+        terrain = 'ice';
+      } else if (rand < 0.14) {
+        terrain = 'crystal';
+      } else if (rand < 0.22) {
+        terrain = 'vent';
+      } else if (rand < 0.29) {
+        terrain = 'crevasse';
+      }
+
+      row.push({
+        c,
+        r,
+        terrain,
+        structure: (r === centerR && c === centerC) ? 'outpost' : null,
+        pulse: Math.random() * Math.PI * 2,
+      });
+    }
+    grid.push(row);
+  }
+}
+
+function initSnow() {
+  snowflakes = [];
+  for (let i = 0; i < 110; i++) {
+    snowflakes.push({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: 1 + Math.random() * 2.2,
+      vx: -15 - Math.random() * 25,
+      vy: 25 + Math.random() * 45,
+      alpha: 0.3 + Math.random() * 0.6,
+    });
+  }
+}
+
+// Resize Canvas
+function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// Potentiometer Controls
+function setPotentiometer(val) {
+  state.potentiometer = Math.max(0, Math.min(100, Math.round(val)));
+  updatePotentiometerUI();
+}
+
+function updatePotentiometerUI() {
+  const p = state.potentiometer;
+  ui.potSlider.value = p;
+  const angle = -135 + (p / 100) * 270;
+  ui.dialNeedle.style.transform = `rotate(${angle}deg)`;
+
+  let zone = 'OPTIMAL';
+  let color = '#10b981';
+  if (p < 35) {
+    zone = 'CRYO';
+    color = '#38bdf8';
+  } else if (p > 70) {
+    zone = 'OVERDRIVE';
+    color = '#ef4444';
+  }
+  ui.potReadout.textContent = `${p}% • ${zone}`;
+  ui.potReadout.style.color = color;
+}
+
+ui.potSlider.addEventListener('input', (e) => setPotentiometer(Number(e.target.value)));
+
+let draggingDial = false;
+let dialStartY = 0;
+let dialStartVal = 50;
+ui.potDial.addEventListener('mousedown', (e) => {
+  draggingDial = true;
+  dialStartY = e.clientY;
+  dialStartVal = state.potentiometer;
+});
+window.addEventListener('mousemove', (e) => {
+  if (!draggingDial) return;
+  const delta = (dialStartY - e.clientY) * 0.7;
+  setPotentiometer(dialStartVal + delta);
+});
+window.addEventListener('mouseup', () => { draggingDial = false; });
+
+// Keyboard shortcuts
+window.addEventListener('keydown', (e) => {
+  if (state.gameOver || !state.running) return;
+  if (e.key === 'q' || e.key === 'Q') setPotentiometer(state.potentiometer - 5);
+  if (e.key === 'e' || e.key === 'E') setPotentiometer(state.potentiometer + 5);
+  if (e.key === ' ') {
+    e.preventDefault();
+    togglePause();
+  }
+  if (e.key === 'Escape') selectTool('inspect');
+});
+
+// Build Tool Selection
+function selectTool(tool) {
+  state.selectedTool = tool;
+  ui.buildButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tool === tool);
+  });
+  if (tool === 'inspect') {
+    ui.buildHint.textContent = 'Hover or click tiles to inspect';
+  } else {
+    const s = STRUCTURES[tool];
+    ui.buildHint.textContent = `Placing ${s.name} (${s.cost} ❄️) — ${s.desc}`;
+  }
+}
+
+ui.buildButtons.forEach((btn) => {
+  btn.addEventListener('click', () => selectTool(btn.dataset.tool));
+});
+
+// System Buttons
+function togglePause() {
+  state.paused = !state.paused;
+  ui.btnPause.textContent = state.paused ? '▶️ Resume' : '⏸️ Pause';
+}
+ui.btnPause.addEventListener('click', togglePause);
+
+ui.btnSpeed.addEventListener('click', () => {
+  state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1;
+  ui.btnSpeed.textContent = `⏩ ${state.speed}x`;
+});
+
+ui.btnHelp.addEventListener('click', () => {
+  state.paused = true;
+  ui.btnPause.textContent = '▶️ Resume';
+  showModal(
+    '🏔️ EXPEDITION GUIDE',
+    'Balance your Glacier Potentiometer to survive 10 Alpine Days.',
+    [
+      'Potentiometer (Q / E or Dial): 0-35% saves Power & Ice but drops Core Heat. 35-70% is Optimal. 70-100% boosts Heat & Drills but melts Glacier Stability.',
+      'Ice Drills (15 ❄️): Mine Ice Cores. Place on 💎 Crystal Veins for 2x output.',
+      'Wind Turbines (20 ❄️): Generate Power, especially during Gales & Blizzards.',
+      'Geo Taps (30 ❄️): Must be placed on 🔥 Geothermal Vents for steady Power + Heat.',
+      'Cryo-Stabilizers (25 ❄️): Use Power to restore Glacier Stability.',
+    ],
+    'RESUME',
+    () => {
+      ui.modal.classList.add('hidden');
+      state.paused = false;
+      ui.btnPause.textContent = '⏸️ Pause';
+    }
+  );
+});
+
+// Canvas Grid Geometry
+function getGridMetrics() {
+  const padX = 48;
+  const padY = 34;
+  const availW = canvas.width - padX * 2;
+  const availH = canvas.height - padY * 2;
+  const tileSize = Math.floor(Math.min(availW / GRID_COLS, availH / GRID_ROWS));
+  const startX = Math.floor((canvas.width - tileSize * GRID_COLS) / 2);
+  const startY = Math.floor((canvas.height - tileSize * GRID_ROWS) / 2);
+  return { tileSize, startX, startY };
+}
+
+function getTileAt(mx, my) {
+  const { tileSize, startX, startY } = getGridMetrics();
+  const c = Math.floor((mx - startX) / tileSize);
+  const r = Math.floor((my - startY) / tileSize);
+  if (c >= 0 && c < GRID_COLS && r >= 0 && r < GRID_ROWS) {
+    return grid[r][c];
+  }
+  return null;
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  hoverTile = getTileAt(mx, my);
+
+  if (hoverTile) {
+    let terrainLabel = 'Solid Ice';
+    if (hoverTile.terrain === 'crystal') terrainLabel = '💎 Crystal Vein (2x Drill)';
+    if (hoverTile.terrain === 'vent') terrainLabel = '🔥 Geothermal Vent';
+    if (hoverTile.terrain === 'crevasse') terrainLabel = '🕳️ Deep Crevasse (Unbuildable)';
+
+    let html = `<strong>${terrainLabel}</strong>`;
+    if (hoverTile.structure) {
+      const s = STRUCTURES[hoverTile.structure];
+      html += `<br/>${s.icon} ${s.name}<br/><span style="color:#8ab4d6">${s.desc}</span>`;
+    }
+    ui.tooltip.innerHTML = html;
+    ui.tooltip.style.left = `${Math.min(mx + 14, canvas.width - 230)}px`;
+    ui.tooltip.style.top = `${Math.min(my + 14, canvas.height - 90)}px`;
+    ui.tooltip.classList.remove('hidden');
+  } else {
+    ui.tooltip.classList.add('hidden');
+  }
+});
+
+canvas.addEventListener('mouseleave', () => {
+  hoverTile = null;
+  ui.tooltip.classList.add('hidden');
+});
+
+canvas.addEventListener('click', (e) => {
+  if (state.gameOver || !state.running) return;
+  const rect = canvas.getBoundingClientRect();
+  const tile = getTileAt(e.clientX - rect.left, e.clientY - rect.top);
+  if (!tile) return;
+
+  const tool = state.selectedTool;
+  if (tool === 'inspect') return;
+
+  if (tile.terrain === 'crevasse') {
+    showBanner('Cannot build on a deep crevasse!');
+    return;
+  }
+  if (tile.structure) {
+    showBanner('Tile already occupied!');
+    return;
+  }
+  if (tool === 'geothermal' && tile.terrain !== 'vent') {
+    showBanner('Geo Tap must be placed on a Geothermal Vent!');
+    return;
+  }
+
+  const struct = STRUCTURES[tool];
+  if (state.ice < struct.cost) {
+    showBanner(`Not enough Ice Cores! Need ${struct.cost} ❄️`);
+    return;
+  }
+
+  state.ice -= struct.cost;
+  tile.structure = tool;
+  if (tool === 'capacitor') {
+    state.maxPower += 50;
+    state.power = Math.min(state.maxPower, state.power + 20);
+  }
+  updateHUD();
+});
+
+// Simulation Loop
+function update(dt) {
+  if (!state.running || state.paused || state.gameOver) return;
+
+  const simDt = dt * state.speed;
+
+  // Banner timer
+  if (bannerTimer > 0) {
+    bannerTimer -= dt;
+    if (bannerTimer <= 0) ui.eventBanner.classList.add('hidden');
+  }
+
+  // Day progression
+  state.dayProgress += simDt;
+  if (state.dayProgress >= DAY_DURATION) {
+    state.dayProgress -= DAY_DURATION;
+    state.day += 1;
+    if (state.day > MAX_DAYS) {
+      endGame(true, 'Expedition Complete! You survived 10 Alpine Days and stabilized the Glacier.');
+      return;
+    }
+    showBanner(`☀️ Alpine Day ${state.day} of ${MAX_DAYS} begins!`);
+  }
+
+  // Weather changes
+  state.weatherTimer -= simDt;
+  if (state.weatherTimer <= 0) {
+    state.weatherTimer = 15 + Math.random() * 12;
+    const next = WEATHERS[Math.floor(Math.random() * WEATHERS.length)];
+    if (next.id !== state.weather.id) {
+      state.weather = next;
+      showBanner(`Weather Shift: ${next.icon} ${next.name} (${next.effect})`);
+    }
+  }
+
+  // Count structures
+  let drills = 0, crystalDrills = 0, turbines = 0, geos = 0, stabilizers = 0;
+  for (let r = 0; r < GRID_ROWS; r++) {
+    for (let c = 0; c < GRID_COLS; c++) {
+      const t = grid[r][c];
+      if (t.structure === 'drill') {
+        if (t.terrain === 'crystal') crystalDrills++;
+        else drills++;
+      } else if (t.structure === 'turbine') turbines++;
+      else if (t.structure === 'geothermal') geos++;
+      else if (t.structure === 'stabilizer') stabilizers++;
+    }
+  }
+
+  const pot = state.potentiometer / 100; // 0.0 to 1.0
+
+  // Power balance
+  const powerGen = (turbines * 2.4 * state.weather.windMult) + (geos * 3.2) + 1.5;
+  const potDrain = 1.0 + pot * 4.5;
+  const stabDrain = stabilizers * 1.4;
+  const netPower = powerGen - potDrain - stabDrain;
+  state.power = Math.max(0, Math.min(state.maxPower, state.power + netPower * simDt));
+
+  // Effective potentiometer (drops if out of power)
+  const effectivePot = state.power > 0.5 ? pot : pot * 0.2;
+
+  // Ice Core mining
+  const drillSpeed = 0.4 + effectivePot * 1.1;
+  const iceGain = (drills * 0.9 + crystalDrills * 1.9) * drillSpeed + 0.25;
+  state.ice += iceGain * simDt;
+
+  // Core Heat balance
+  const heatGen = effectivePot * 5.2 + geos * 0.8;
+  const heatLoss = 2.4 * state.weather.heatLoss;
+  state.heat = Math.max(0, Math.min(100, state.heat + (heatGen - heatLoss) * simDt));
+
+  // Glacier Stability balance
+  const meltRate = Math.max(0, (effectivePot - 0.55) * 4.8) * state.weather.meltMult;
+  const stabGain = (state.power > 1 ? stabilizers * 1.6 : 0) + (effectivePot < 0.4 ? 0.45 : 0);
+  state.stability = Math.max(0, Math.min(100, state.stability + (stabGain - meltRate) * simDt));
+
+  // Check Lose Conditions
+  if (state.heat <= 0) {
+    endGame(false, 'Core Heat reached 0%. Alpine Outpost #04 froze over in the icefield.');
+    return;
+  }
+  if (state.stability <= 0) {
+    endGame(false, 'Glacier Stability reached 0%. The icefield fractured beneath the outpost!');
+    return;
+  }
+
+  updateHUD();
+}
+
+function updateHUD() {
+  ui.ice.textContent = Math.floor(state.ice);
+  ui.power.textContent = `${Math.floor(state.power)} / ${state.maxPower}`;
+  ui.heat.textContent = `${Math.round(state.heat)}%`;
+  ui.stability.textContent = `${Math.round(state.stability)}%`;
+  ui.day.textContent = `DAY ${state.day} / ${MAX_DAYS}`;
+
+  ui.heat.style.color = state.heat < 25 ? '#ef4444' : state.heat < 45 ? '#f59e0b' : '#e2f1ff';
+  ui.stability.style.color = state.stability < 25 ? '#ef4444' : state.stability < 45 ? '#f59e0b' : '#e2f1ff';
+
+  ui.weatherIcon.textContent = state.weather.icon;
+  ui.weatherName.textContent = state.weather.name;
+  ui.weatherEffect.textContent = state.weather.effect;
+}
+
+function showBanner(msg) {
+  ui.eventBanner.textContent = msg;
+  ui.eventBanner.classList.remove('hidden');
+  bannerTimer = 4.5;
+}
+
+function showModal(title, desc, listItems, btnText, onConfirm) {
+  ui.modalTitle.textContent = title;
+  ui.modalDesc.innerHTML = desc;
+  ui.modalList.innerHTML = listItems.map((i) => `<li>${i}</li>`).join('');
+  ui.modalBtn.textContent = btnText;
+  ui.modalBtn.onclick = onConfirm;
+  ui.modal.classList.remove('hidden');
+}
+
+function endGame(victory, reason) {
+  state.gameOver = true;
+  showModal(
+    victory ? '🏆 EXPEDITION SUCCESS' : '❄️ OUTPOST LOST',
+    reason,
+    [
+      `Days Survived: ${Math.min(state.day, MAX_DAYS)} / ${MAX_DAYS}`,
+      `Final Ice Cores: ${Math.floor(state.ice)} ❄️`,
+      `Final Core Heat: ${Math.round(state.heat)}% 🔥`,
+      `Final Glacier Stability: ${Math.round(state.stability)}% 🧊`,
+    ],
+    'PLAY AGAIN',
+    () => {
+      ui.modal.classList.add('hidden');
+      initGame();
+    }
+  );
+}
+
+// Rendering
+function render(time, dt) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Subtle aurora glow
+  const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+  grad.addColorStop(0, 'rgba(16, 185, 129, 0.06)');
+  grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.04)');
+  grad.addColorStop(1, 'rgba(14, 165, 233, 0.08)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Draw Grid
+  const { tileSize, startX, startY } = getGridMetrics();
+  for (let r = 0; r < GRID_ROWS; r++) {
+    for (let c = 0; c < GRID_COLS; c++) {
+      const tile = grid[r][c];
+      const x = startX + c * tileSize;
+      const y = startY + r * tileSize;
+      const pad = 2;
+
+      // Base tile color
+      let fill = '#13314d';
+      if (tile.terrain === 'crystal') fill = '#164266';
+      if (tile.terrain === 'vent') fill = '#332222';
+      if (tile.terrain === 'crevasse') fill = '#050d17';
+
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.roundRect(x + pad, y + pad, tileSize - pad * 2, tileSize - pad * 2, 6);
+      ctx.fill();
+
+      // Hover highlight
+      if (hoverTile === tile) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // Terrain icons
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (!tile.structure) {
+        if (tile.terrain === 'crystal') {
+          ctx.font = `${Math.floor(tileSize * 0.38)}px sans-serif`;
+          ctx.fillText('💎', x + tileSize / 2, y + tileSize / 2);
+        } else if (tile.terrain === 'vent') {
+          ctx.font = `${Math.floor(tileSize * 0.38)}px sans-serif`;
+          ctx.fillText('🔥', x + tileSize / 2, y + tileSize / 2);
+        } else if (tile.terrain === 'crevasse') {
+          ctx.font = `${Math.floor(tileSize * 0.32)}px sans-serif`;
+          ctx.fillText('🕳️', x + tileSize / 2, y + tileSize / 2);
+        }
+      } else {
+        // Structure icon
+        const s = STRUCTURES[tile.structure];
+        ctx.font = `${Math.floor(tileSize * 0.48)}px sans-serif`;
+        ctx.fillText(s.icon, x + tileSize / 2, y + tileSize / 2);
+      }
+    }
+  }
+
+  // Snowfall particles
+  const windFactor = state.weather.id === 'blizzard' ? 2.8 : state.weather.id === 'gale' ? 2.0 : 1.0;
+  ctx.fillStyle = '#e0f2fe';
+  for (const f of snowflakes) {
+    if (!state.paused) {
+      f.x += f.vx * windFactor * dt;
+      f.y += f.vy * windFactor * dt;
+      if (f.y > canvas.height) { f.y = -5; f.x = Math.random() * canvas.width; }
+      if (f.x < 0) f.x = canvas.width;
+    }
+    ctx.globalAlpha = f.alpha;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function loop(timestamp) {
+  const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
+  lastTime = timestamp;
+
+  update(dt);
+  render(timestamp, dt);
+  requestAnimationFrame(loop);
+}
+
+// Start Modal
+ui.modalBtn.onclick = () => {
+  ui.modal.classList.add('hidden');
+  initGame();
+};
+
+initGame();
+state.paused = true; // Wait for player to click START EXPEDITION
+requestAnimationFrame(loop);
