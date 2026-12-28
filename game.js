@@ -43,6 +43,7 @@ const ui = {
   modalDesc: document.getElementById('modal-desc'),
   modalList: document.getElementById('modal-list'),
   modalBtn: document.getElementById('modal-primary-btn'),
+  modalSecBtn: document.getElementById('modal-secondary-btn'),
 };
 
 // Web Audio API Synthesizer (Ambient Alpine Music + SFX)
@@ -1107,32 +1108,66 @@ function showBanner(msg) {
   bannerTimer = 4.5;
 }
 
-function showModal(title, desc, listItems, btnText, onConfirm) {
+function showModal(title, desc, listItems, btnText, onConfirm, secText = null, onSec = null) {
   ui.modalTitle.textContent = title;
   ui.modalDesc.innerHTML = desc;
   ui.modalList.innerHTML = listItems.map((i) => `<li>${i}</li>`).join('');
   ui.modalBtn.textContent = btnText;
   ui.modalBtn.onclick = onConfirm;
+  if (secText && onSec) {
+    ui.modalSecBtn.textContent = secText;
+    ui.modalSecBtn.onclick = onSec;
+    ui.modalSecBtn.classList.remove('hidden');
+  } else {
+    ui.modalSecBtn.classList.add('hidden');
+  }
   ui.modal.classList.remove('hidden');
 }
 
 function endGame(victory, reason) {
   state.gameOver = true;
-  showModal(
-    victory ? '🏆 EXPEDITION SUCCESS' : '❄️ OUTPOST LOST',
-    reason,
-    [
-      `Days Survived: ${Math.min(state.day, MAX_DAYS)} / ${MAX_DAYS}`,
-      `Final Ice Cores: ${Math.floor(state.ice)} ❄️`,
-      `Final Core Heat: ${Math.round(state.heat)}% 🔥`,
-      `Final Glacier Stability: ${Math.round(state.stability)}% 🧊`,
-    ],
-    'PLAY AGAIN',
-    () => {
-      ui.modal.classList.add('hidden');
-      initGame();
-    }
-  );
+  if (victory) playLevelCompleteSound();
+  else playWarningSound();
+
+  const stats = [
+    `Score: ${Math.floor(state.score)} 🏆`,
+    `Level Reached: ${state.level}`,
+    `Final Ice Cores: ${Math.floor(state.ice)} ❄️`,
+    `Final Core Heat: ${Math.round(state.heat)}% 🔥 | Stability: ${Math.round(state.stability)}% 🧊`,
+  ];
+
+  if (victory) {
+    showModal(
+      '🏆 EXPEDITION VICTORY',
+      reason,
+      stats,
+      'NEXT LEVEL (LEVEL 2)',
+      () => {
+        ui.modal.classList.add('hidden');
+        initGame();
+        state.tutorialStep = 2;
+        state.level = 2;
+        state.challengeIndex = 3;
+        updateHUD();
+      },
+      'RESTART',
+      () => {
+        ui.modal.classList.add('hidden');
+        initGame();
+      }
+    );
+  } else {
+    showModal(
+      '❄️ OUTPOST LOST',
+      reason,
+      stats,
+      'RESTART',
+      () => {
+        ui.modal.classList.add('hidden');
+        initGame();
+      }
+    );
+  }
 }
 
 // Rendering
