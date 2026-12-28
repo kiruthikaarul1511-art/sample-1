@@ -105,6 +105,7 @@ function initGame() {
     weather: WEATHERS[0],
     weatherTimer: 16,
     tutorialStep: 0, // 0 = balance potentiometer, 1 = pair + and - blocks, 2 = complete
+    bridgesMilestoneDone: false,
     challengeIndex: 0,
     challengeProgress: 0,
     gameOver: false,
@@ -145,6 +146,13 @@ function initGame() {
     }
     updateHUD();
     return;
+  }
+
+  if (!state.bridgesMilestoneDone && stableBridgeCount >= 2) {
+    state.bridgesMilestoneDone = true;
+    state.ice += 25;
+    state.power = Math.min(state.maxPower, state.power + 20);
+    showBanner('🏆 STABLE BRIDGES COMPLETE! +25 ❄️ Ice Cores & +20 ⚡ Power!');
   }
 
   // Twin-Motor Voltage Challenge (requires electrical power to sync)
@@ -596,6 +604,13 @@ canvas.addEventListener('click', (e) => {
     return;
   }
 
+  if (!state.bridgesMilestoneDone && stableBridgeCount >= 2) {
+    state.bridgesMilestoneDone = true;
+    state.ice += 25;
+    state.power = Math.min(state.maxPower, state.power + 20);
+    showBanner('🏆 STABLE BRIDGES COMPLETE! +25 ❄️ Ice Cores & +20 ⚡ Power!');
+  }
+
   // Twin-Motor Voltage Challenge (requires electrical power to sync)
   if (state.tutorialStep === 0) {
     ui.chTitle.textContent = '🎓 TUTORIAL 1/2: BASIC POTENTIOMETER';
@@ -671,7 +686,7 @@ function update(dt) {
 
   // Count structures
   let drills = 0, crystalDrills = 0, turbines = 0, geos = 0, stabilizers = 0;
-  let bridgePower = 0, bridgeHeat = 0, bridgeMelt = 0;
+  let bridgePower = 0, bridgeHeat = 0, bridgeMelt = 0, stableBridgeCount = 0;
   let pairedPolarity = 0, conflictPolarity = 0;
   for (let r = 0; r < GRID_ROWS; r++) {
     for (let c = 0; c < GRID_COLS; c++) {
@@ -691,6 +706,7 @@ function update(dt) {
         const v = (t.voltage || 50) / 100;
         const bridgesStable = state.potentiometer >= 45 && state.potentiometer <= 55;
         if (bridgesStable) {
+          stableBridgeCount++;
           bridgePower += 0.6 + v * 1.4;
           bridgeHeat += v * 0.6;
         } else {
@@ -771,6 +787,13 @@ function update(dt) {
     }
     updateHUD();
     return;
+  }
+
+  if (!state.bridgesMilestoneDone && stableBridgeCount >= 2) {
+    state.bridgesMilestoneDone = true;
+    state.ice += 25;
+    state.power = Math.min(state.maxPower, state.power + 20);
+    showBanner('🏆 STABLE BRIDGES COMPLETE! +25 ❄️ Ice Cores & +20 ⚡ Power!');
   }
 
   // Twin-Motor Voltage Challenge (requires electrical power to sync)
