@@ -105,6 +105,7 @@ function initGame() {
     weather: WEATHERS[0],
     weatherTimer: 16,
     tutorialStep: 0, // 0 = balance potentiometer, 1 = pair + and - blocks, 2 = complete
+    level: 1,
     bridgesMilestoneDone: false,
     challengeIndex: 0,
     challengeProgress: 0,
@@ -180,6 +181,27 @@ function initGame() {
         showBanner(`🎯 Challenge "${ch.name}" Complete! +15 ❄️, +10% Stability`);
         state.challengeIndex += 1;
         state.challengeProgress = 0;
+        if (state.level === 1 && state.challengeIndex >= 3) {
+          state.level = 2;
+          state.paused = true;
+          ui.btnPause.textContent = '▶️ Resume';
+          showModal(
+            '🏔️ LEVEL 2: GLACIAL RIDGE',
+            'You have reached the upper alpine ridge! The environment is now far more treacherous:',
+            [
+              'Moving Snow Cornices: Shifting snowdrifts on the cliffs shed icy gusts across the outer icefield.',
+              'Dangerous Icy Surroundings: Heat loss is +25% faster—keep Geo Taps, Wind Turbines, and Stable Bridges active.',
+              'Complete the remaining Twin-Motor Voltage Challenges to stabilize the Glacier!',
+            ],
+            'ENTER LEVEL 2',
+            () => {
+              ui.modal.classList.add('hidden');
+              state.paused = false;
+              ui.btnPause.textContent = '⏸️ Pause';
+            }
+          );
+          return;
+        }
         if (state.challengeIndex >= CHALLENGES.length) {
           endGame(true, 'All 10 Twin-Motor Voltage Challenges Completed! The Glacier is stabilized.');
           return;
@@ -636,6 +658,27 @@ canvas.addEventListener('click', (e) => {
         showBanner(`🎯 Challenge "${ch.name}" Complete! +15 ❄️, +10% Stability`);
         state.challengeIndex += 1;
         state.challengeProgress = 0;
+        if (state.level === 1 && state.challengeIndex >= 3) {
+          state.level = 2;
+          state.paused = true;
+          ui.btnPause.textContent = '▶️ Resume';
+          showModal(
+            '🏔️ LEVEL 2: GLACIAL RIDGE',
+            'You have reached the upper alpine ridge! The environment is now far more treacherous:',
+            [
+              'Moving Snow Cornices: Shifting snowdrifts on the cliffs shed icy gusts across the outer icefield.',
+              'Dangerous Icy Surroundings: Heat loss is +25% faster—keep Geo Taps, Wind Turbines, and Stable Bridges active.',
+              'Complete the remaining Twin-Motor Voltage Challenges to stabilize the Glacier!',
+            ],
+            'ENTER LEVEL 2',
+            () => {
+              ui.modal.classList.add('hidden');
+              state.paused = false;
+              ui.btnPause.textContent = '⏸️ Pause';
+            }
+          );
+          return;
+        }
         if (state.challengeIndex >= CHALLENGES.length) {
           endGame(true, 'All 10 Twin-Motor Voltage Challenges Completed! The Glacier is stabilized.');
           return;
@@ -735,9 +778,10 @@ function update(dt) {
   const iceGain = (drills * 0.9 + crystalDrills * 1.9) * drillSpeed + 0.25;
   state.ice += iceGain * simDt;
 
-  // Core Heat balance
+  // Core Heat balance (Level 2 icy surroundings increase heat loss by 25%)
+  const levelHeatMult = state.level >= 2 ? 1.25 : 1.0;
   const heatGen = effectivePot * 5.2 + geos * 0.8 + bridgeHeat;
-  const heatLoss = 2.4 * state.weather.heatLoss;
+  const heatLoss = 2.4 * state.weather.heatLoss * levelHeatMult;
   state.heat = Math.max(0, Math.min(100, state.heat + (heatGen - heatLoss) * simDt));
 
   // Glacier Stability balance
@@ -821,6 +865,27 @@ function update(dt) {
         showBanner(`🎯 Challenge "${ch.name}" Complete! +15 ❄️, +10% Stability`);
         state.challengeIndex += 1;
         state.challengeProgress = 0;
+        if (state.level === 1 && state.challengeIndex >= 3) {
+          state.level = 2;
+          state.paused = true;
+          ui.btnPause.textContent = '▶️ Resume';
+          showModal(
+            '🏔️ LEVEL 2: GLACIAL RIDGE',
+            'You have reached the upper alpine ridge! The environment is now far more treacherous:',
+            [
+              'Moving Snow Cornices: Shifting snowdrifts on the cliffs shed icy gusts across the outer icefield.',
+              'Dangerous Icy Surroundings: Heat loss is +25% faster—keep Geo Taps, Wind Turbines, and Stable Bridges active.',
+              'Complete the remaining Twin-Motor Voltage Challenges to stabilize the Glacier!',
+            ],
+            'ENTER LEVEL 2',
+            () => {
+              ui.modal.classList.add('hidden');
+              state.paused = false;
+              ui.btnPause.textContent = '⏸️ Pause';
+            }
+          );
+          return;
+        }
         if (state.challengeIndex >= CHALLENGES.length) {
           endGame(true, 'All 10 Twin-Motor Voltage Challenges Completed! The Glacier is stabilized.');
           return;
@@ -990,12 +1055,13 @@ function drawAlpineBackground(time) {
   ctx.closePath();
   ctx.fill();
 
-  // Left cliff snow cornice
+  // Left cliff snow cornice (moves dynamically in Level 2)
+  const corniceShift = state.level >= 2 ? Math.sin(time * 0.0015) * 14 : 0;
   ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
   ctx.beginPath();
   ctx.moveTo(0, h * 0.41);
-  ctx.lineTo(w * 0.145, h * 0.475);
-  ctx.lineTo(w * 0.13, h * 0.50);
+  ctx.lineTo(w * 0.145 + corniceShift, h * 0.475);
+  ctx.lineTo(w * 0.13 + corniceShift * 0.6, h * 0.50);
   ctx.lineTo(0, h * 0.44);
   ctx.closePath();
   ctx.fill();
@@ -1011,12 +1077,12 @@ function drawAlpineBackground(time) {
   ctx.closePath();
   ctx.fill();
 
-  // Right cliff snow cornice
+  // Right cliff snow cornice (moves dynamically in Level 2)
   ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
   ctx.beginPath();
   ctx.moveTo(w, h * 0.37);
-  ctx.lineTo(w * 0.845, h * 0.455);
-  ctx.lineTo(w * 0.86, h * 0.48);
+  ctx.lineTo(w * 0.845 - corniceShift, h * 0.455);
+  ctx.lineTo(w * 0.86 - corniceShift * 0.6, h * 0.48);
   ctx.lineTo(w, h * 0.40);
   ctx.closePath();
   ctx.fill();
