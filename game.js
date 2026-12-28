@@ -55,6 +55,8 @@ const STRUCTURES = {
   stabilizer: { name: 'Cryo-Stabilizer', icon: '🛡️', cost: 25, desc: 'Uses Power to reinforce Glacier Stability.' },
   capacitor: { name: 'Capacitor Bank', icon: '🔋', cost: 20, desc: 'Increases Max Power storage by +50.' },
   bridge: { name: 'Crevasse Bridge', icon: '🌉', cost: 18, desc: 'Spans a Crevasse to regulate electrical voltage. Click to cycle (25%/50%/85%).' },
+  posBlock: { name: 'Positive Block (+)', icon: '➕', cost: 10, desc: 'Pair adjacent to a Negative Block (-) for +1.5 Power/s & Stability.' },
+  negBlock: { name: 'Negative Block (-)', icon: '➖', cost: 10, desc: 'Pair adjacent to a Positive Block (+) for +1.5 Power/s & Stability.' },
 };
 
 const WEATHERS = [
@@ -343,6 +345,26 @@ function getGridMetrics() {
   return { tileSize, startX, startY };
 }
 
+function getPolarityStatus(tile) {
+  if (tile.structure !== 'posBlock' && tile.structure !== 'negBlock') return null;
+  const opposite = tile.structure === 'posBlock' ? 'negBlock' : 'posBlock';
+  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  let hasOpposite = false;
+  let hasSame = false;
+  for (const [dr, dc] of dirs) {
+    const nr = tile.r + dr;
+    const nc = tile.c + dc;
+    if (nr >= 0 && nr < GRID_ROWS && nc >= 0 && nc < GRID_COLS) {
+      const n = grid[nr][nc];
+      if (n.structure === opposite) hasOpposite = true;
+      if (n.structure === tile.structure) hasSame = true;
+    }
+  }
+  if (hasOpposite) return 'paired';
+  if (hasSame) return 'conflict';
+  return 'unpaired';
+}
+
 function getTileAt(mx, my) {
   const { tileSize, startX, startY } = getGridMetrics();
   const c = Math.floor((mx - startX) / tileSize);
@@ -372,6 +394,12 @@ canvas.addEventListener('mousemove', (e) => {
       if (hoverTile.structure === 'bridge') {
         const vLabel = hoverTile.voltage === 25 ? 'LOW (25%)' : hoverTile.voltage === 50 ? 'MED (50%)' : 'HIGH (85%)';
         html += `<br/><span style="color:#f59e0b">⚡ Voltage Tap: ${vLabel} (Click to cycle)</span>`;
+      }
+      if (hoverTile.structure === 'posBlock' || hoverTile.structure === 'negBlock') {
+        const pStatus = getPolarityStatus(hoverTile);
+        const pText = pStatus === 'paired' ? '✅ Paired (+1.5 ⚡, +Stability)' : pStatus === 'conflict' ? '⚠️ Same-Polarity Conflict!' : '⏳ Unpaired (Place opposite adjacent)';
+        const pColor = pStatus === 'paired' ? '#10b981' : pStatus === 'conflict' ? '#ef4444' : '#f59e0b';
+        html += `<br/><span style="color:${pColor}">${pText}</span>`;
       }
       html += `<br/><span style="color:#8ab4d6">${s.desc}</span>`;
     }
@@ -503,6 +531,7 @@ function update(dt) {
   // Count structures
   let drills = 0, crystalDrills = 0, turbines = 0, geos = 0, stabilizers = 0;
   let bridgePower = 0, bridgeHeat = 0, bridgeMelt = 0;
+  let pairedPolarity = 0, conflictPolarity = 0;
   for (let r = 0; r < GRID_ROWS; r++) {
     for (let c = 0; c < GRID_COLS; c++) {
       const t = grid[r][c];
@@ -512,6 +541,11 @@ function update(dt) {
       } else if (t.structure === 'turbine') turbines++;
       else if (t.structure === 'geothermal') geos++;
       else if (t.structure === 'stabilizer') stabilizers++;
+      else if (t.structure === 'posBlock' || t.structure === 'negBlock') {
+        const st = getPolarityStatus(t);
+        if (st === 'paired') pairedPolarity++;
+        else if (st === 'conflict') conflictPolarity++;
+      }
       else if (t.structure === 'bridge') {
         const v = (t.voltage || 50) / 100;
         const bridgesStable = state.potentiometer >= 45 && state.potentiometer <= 55;
@@ -529,7 +563,7 @@ function update(dt) {
   const pot = state.potentiometer / 100; // 0.0 to 1.0
 
   // Power balance
-  const powerGen = (turbines * 2.4 * state.weather.windMult) + (geos * 3.2) + bridgePower + 1.5;
+  const powerGen = (turbines * 2.4 * state.weather.windMult) + (geos * 3.2) + bridgePower + (pairedPolarity * 0.75) + 1.5;
   const potDrain = 1.0 + pot * 4.5;
   const stabDrain = stabilizers * 1.4;
   const netPower = powerGen - potDrain - stabDrain;
@@ -549,8 +583,8 @@ function update(dt) {
   state.heat = Math.max(0, Math.min(100, state.heat + (heatGen - heatLoss) * simDt));
 
   // Glacier Stability balance
-  const meltRate = (Math.max(0, (effectivePot - 0.55) * 4.8) + bridgeMelt) * state.weather.meltMult;
-  const stabGain = (state.power > 1 ? stabilizers * 1.6 : 0) + (effectivePot < 0.4 ? 0.45 : 0);
+  const meltRate = (Math.max(0, (effectivePot - 0.55) * 4.8) + bridgeMelt + (conflictPolarity * 0.35)) * state.weather.meltMult;
+  const stabGain = (state.power > 1 ? stabilizers * 1.6 : 0) + (pairedPolarity * 0.25) + (effectivePot < 0.4 ? 0.45 : 0);
   state.stability = Math.max(0, Math.min(100, state.stability + (stabGain - meltRate) * simDt));
 
   // Check Lose Conditions
@@ -847,6 +881,14 @@ function render(time, dt) {
           ctx.moveTo(x + 6, y + tileSize - 8);
           ctx.quadraticCurveTo(x + tileSize / 2, y + tileSize - 16, x + tileSize - 6, y + tileSize - 8);
           ctx.stroke();
+        }
+
+        // Polarity Block pairing indicator
+        if (tile.structure === 'posBlock' || tile.structure === 'negBlock') {
+          const pStatus = getPolarityStatus(tile);
+          ctx.strokeStyle = pStatus === 'paired' ? '#10b981' : pStatus === 'conflict' ? '#ef4444' : '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 5, y + 5, tileSize - 10, tileSize - 10);
         }
       }
     }
