@@ -14,6 +14,8 @@ const ui = {
   weatherName: document.getElementById('weather-name'),
   weatherEffect: document.getElementById('weather-effect'),
   potSlider: document.getElementById('pot-slider'),
+  wiperTrack: document.getElementById('wiper-track'),
+  wiperContact: document.getElementById('wiper-contact'),
   potReadout: document.getElementById('pot-readout'),
   motorSplit: document.getElementById('motor-split'),
   dialNeedle: document.getElementById('dial-needle'),
@@ -153,6 +155,7 @@ function setPotentiometer(val) {
 function updatePotentiometerUI() {
   const p = state.potentiometer;
   ui.potSlider.value = p;
+  ui.wiperContact.style.left = `${p}%`;
   const angle = -135 + (p / 100) * 270;
   ui.dialNeedle.style.transform = `rotate(${angle}deg)`;
 
@@ -176,6 +179,21 @@ function updatePotentiometerUI() {
 }
 
 ui.potSlider.addEventListener('input', (e) => setPotentiometer(Number(e.target.value)));
+
+let draggingWiper = false;
+function updateWiperFromMouse(e) {
+  const rect = ui.wiperTrack.getBoundingClientRect();
+  const ratio = (e.clientX - rect.left) / rect.width;
+  setPotentiometer(ratio * 100);
+}
+ui.wiperTrack.addEventListener('mousedown', (e) => {
+  draggingWiper = true;
+  updateWiperFromMouse(e);
+});
+window.addEventListener('mousemove', (e) => {
+  if (draggingWiper) updateWiperFromMouse(e);
+});
+window.addEventListener('mouseup', () => { draggingWiper = false; });
 
 let draggingDial = false;
 let dialStartY = 0;

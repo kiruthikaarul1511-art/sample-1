@@ -96,7 +96,14 @@
             </div>
           </div>
           <div class="slider-wrap">
-            <input type="range" id="pot-slider" min="0" max="100" value="50" />
+            <div class="wiper-track" id="wiper-track" title="Click or drag wiper contact to adjust voltage">
+              <div class="wiper-rail"></div>
+              <div class="wiper-sync-zone"></div>
+              <div class="wiper-contact" id="wiper-contact">
+                <div class="wiper-pins"></div>
+              </div>
+            </div>
+            <input type="range" id="pot-slider" min="0" max="100" value="50" class="sr-only-range" />
             <div class="zone-labels">
               <span class="z-cold">CRYO (0-35%)</span>
               <span class="z-opt">BRIDGE SYNC (45-55%)</span>

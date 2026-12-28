@@ -291,10 +291,65 @@ body {
   gap: 4px;
 }
 
-#pot-slider {
+.sr-only-range {
+  display: none;
+}
+
+.wiper-track {
+  position: relative;
   width: 100%;
-  accent-color: var(--accent-amber);
-  cursor: pointer;
+  height: 24px;
+  background: #07131f;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  cursor: ew-resize;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+.wiper-rail {
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #38bdf8 0%, #10b981 45%, #10b981 55%, #ef4444 100%);
+  opacity: 0.75;
+}
+
+.wiper-sync-zone {
+  position: absolute;
+  left: 45%;
+  width: 10%;
+  height: 100%;
+  border-left: 1px dashed rgba(16, 185, 129, 0.7);
+  border-right: 1px dashed rgba(16, 185, 129, 0.7);
+  background: rgba(16, 185, 129, 0.12);
+  pointer-events: none;
+}
+
+.wiper-contact {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  bottom: 2px;
+  width: 16px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+  border: 1px solid #fef3c7;
+  border-radius: 4px;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.wiper-pins {
+  width: 6px;
+  height: 10px;
+  border-left: 2px solid #451a03;
+  border-right: 2px solid #451a03;
 }
 
 .zone-labels {
