@@ -44,6 +44,7 @@ const STRUCTURES = {
   geothermal: { name: 'Geo Tap', icon: '🌋', cost: 30, desc: 'Must be on a Geothermal Vent. Steady Power + Heat.' },
   stabilizer: { name: 'Cryo-Stabilizer', icon: '🛡️', cost: 25, desc: 'Uses Power to reinforce Glacier Stability.' },
   capacitor: { name: 'Capacitor Bank', icon: '🔋', cost: 20, desc: 'Increases Max Power storage by +50.' },
+  bridge: { name: 'Crevasse Bridge', icon: '🌉', cost: 18, desc: 'Spans a Crevasse to regulate electrical voltage. Click to cycle (25%/50%/85%).' },
 };
 
 const WEATHERS = [
@@ -285,7 +286,12 @@ canvas.addEventListener('mousemove', (e) => {
     let html = `<strong>${terrainLabel}</strong>`;
     if (hoverTile.structure) {
       const s = STRUCTURES[hoverTile.structure];
-      html += `<br/>${s.icon} ${s.name}<br/><span style="color:#8ab4d6">${s.desc}</span>`;
+      html += `<br/>${s.icon} ${s.name}`;
+      if (hoverTile.structure === 'bridge') {
+        const vLabel = hoverTile.voltage === 25 ? 'LOW (25%)' : hoverTile.voltage === 50 ? 'MED (50%)' : 'HIGH (85%)';
+        html += `<br/><span style="color:#f59e0b">⚡ Voltage Tap: ${vLabel} (Click to cycle)</span>`;
+      }
+      html += `<br/><span style="color:#8ab4d6">${s.desc}</span>`;
     }
     ui.tooltip.innerHTML = html;
     ui.tooltip.style.left = `${Math.min(mx + 14, canvas.width - 230)}px`;
@@ -308,12 +314,26 @@ canvas.addEventListener('click', (e) => {
   if (!tile) return;
 
   const tool = state.selectedTool;
-  if (tool === 'inspect') return;
 
-  if (tile.terrain === 'crevasse') {
-    showBanner('Cannot build on a deep crevasse!');
+  // Clicking an existing Crevasse Bridge cycles its electrical voltage tap
+  if (tile.structure === 'bridge' && (tool === 'inspect' || tool === 'bridge')) {
+    tile.voltage = tile.voltage === 25 ? 50 : tile.voltage === 50 ? 85 : 25;
+    showBanner(`🌉 Crevasse Bridge voltage set to ${tile.voltage}%`);
     return;
   }
+
+  if (tool === 'inspect') return;
+
+  if (tool === 'bridge') {
+    if (tile.terrain !== 'crevasse') {
+      showBanner('Crevasse Bridge must be placed on a Deep Crevasse!');
+      return;
+    }
+  } else if (tile.terrain === 'crevasse') {
+    showBanner('Cannot build on a deep crevasse! Use a Crevasse Bridge.');
+    return;
+  }
+
   if (tile.structure) {
     showBanner('Tile already occupied!');
     return;
@@ -331,6 +351,9 @@ canvas.addEventListener('click', (e) => {
 
   state.ice -= struct.cost;
   tile.structure = tool;
+  if (tool === 'bridge') {
+    tile.voltage = 50;
+  }
   if (tool === 'capacitor') {
     state.maxPower += 50;
     state.power = Math.min(state.maxPower, state.power + 20);
@@ -375,6 +398,7 @@ function update(dt) {
 
   // Count structures
   let drills = 0, crystalDrills = 0, turbines = 0, geos = 0, stabilizers = 0;
+  let bridgePower = 0, bridgeHeat = 0, bridgeMelt = 0;
   for (let r = 0; r < GRID_ROWS; r++) {
     for (let c = 0; c < GRID_COLS; c++) {
       const t = grid[r][c];
@@ -384,13 +408,19 @@ function update(dt) {
       } else if (t.structure === 'turbine') turbines++;
       else if (t.structure === 'geothermal') geos++;
       else if (t.structure === 'stabilizer') stabilizers++;
+      else if (t.structure === 'bridge') {
+        const v = (t.voltage || 50) / 100;
+        bridgePower += 0.3 + v * 1.4;
+        bridgeHeat += v * 0.6;
+        if (v > 0.7) bridgeMelt += 0.35;
+      }
     }
   }
 
   const pot = state.potentiometer / 100; // 0.0 to 1.0
 
   // Power balance
-  const powerGen = (turbines * 2.4 * state.weather.windMult) + (geos * 3.2) + 1.5;
+  const powerGen = (turbines * 2.4 * state.weather.windMult) + (geos * 3.2) + bridgePower + 1.5;
   const potDrain = 1.0 + pot * 4.5;
   const stabDrain = stabilizers * 1.4;
   const netPower = powerGen - potDrain - stabDrain;
@@ -405,12 +435,12 @@ function update(dt) {
   state.ice += iceGain * simDt;
 
   // Core Heat balance
-  const heatGen = effectivePot * 5.2 + geos * 0.8;
+  const heatGen = effectivePot * 5.2 + geos * 0.8 + bridgeHeat;
   const heatLoss = 2.4 * state.weather.heatLoss;
   state.heat = Math.max(0, Math.min(100, state.heat + (heatGen - heatLoss) * simDt));
 
   // Glacier Stability balance
-  const meltRate = Math.max(0, (effectivePot - 0.55) * 4.8) * state.weather.meltMult;
+  const meltRate = (Math.max(0, (effectivePot - 0.55) * 4.8) + bridgeMelt) * state.weather.meltMult;
   const stabGain = (state.power > 1 ? stabilizers * 1.6 : 0) + (effectivePot < 0.4 ? 0.45 : 0);
   state.stability = Math.max(0, Math.min(100, state.stability + (stabGain - meltRate) * simDt));
 
@@ -668,6 +698,17 @@ function render(time, dt) {
         const s = STRUCTURES[tile.structure];
         ctx.font = `${Math.floor(tileSize * 0.48)}px sans-serif`;
         ctx.fillText(s.icon, x + tileSize / 2, y + tileSize / 2);
+
+        // Voltage arc indicator for Crevasse Bridge
+        if (tile.structure === 'bridge') {
+          const v = tile.voltage || 50;
+          ctx.strokeStyle = v === 25 ? '#38bdf8' : v === 50 ? '#10b981' : '#f59e0b';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(x + 6, y + tileSize - 8);
+          ctx.quadraticCurveTo(x + tileSize / 2, y + tileSize - 16, x + tileSize - 6, y + tileSize - 8);
+          ctx.stroke();
+        }
       }
     }
   }
