@@ -36,6 +36,7 @@ const ui = {
   chFill: document.getElementById('ch-fill'),
   btnPause: document.getElementById('btn-pause'),
   btnSpeed: document.getElementById('btn-speed'),
+  btnMute: document.getElementById('btn-mute'),
   btnHelp: document.getElementById('btn-help'),
   modal: document.getElementById('modal-overlay'),
   modalTitle: document.getElementById('modal-title'),
@@ -43,6 +44,88 @@ const ui = {
   modalList: document.getElementById('modal-list'),
   modalBtn: document.getElementById('modal-primary-btn'),
 };
+
+// Web Audio API Synthesizer (Ambient Alpine Music + SFX)
+let audioCtx = null;
+let audioMuted = false;
+let bgmStarted = false;
+
+function ensureAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  if (!bgmStarted && !audioMuted) {
+    startAmbientBGM();
+  }
+}
+
+function startAmbientBGM() {
+  if (bgmStarted || !audioCtx) return;
+  bgmStarted = true;
+  // Gentle ambient alpine pad
+  const notes = [130.81, 196.0, 246.94, 293.66]; // C3, G3, B3, D4
+  let step = 0;
+  setInterval(() => {
+    if (audioMuted || !audioCtx || state.paused || state.gameOver) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = notes[step % notes.length];
+    step++;
+    const now = audioCtx.currentTime;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.035, now + 0.8);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 3.2);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 3.3);
+  }, 3400);
+}
+
+function playTone(freq, duration, type = 'sine', vol = 0.08, delay = 0) {
+  if (audioMuted || !audioCtx) return;
+  const now = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  gain.gain.setValueAtTime(vol, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playConnectSound() {
+  ensureAudio();
+  playTone(523.25, 0.14, 'triangle', 0.09, 0);
+  playTone(659.25, 0.18, 'triangle', 0.09, 0.08);
+}
+
+function playWarningSound() {
+  ensureAudio();
+  playTone(196.0, 0.18, 'sawtooth', 0.07, 0);
+  playTone(164.81, 0.22, 'sawtooth', 0.07, 0.12);
+}
+
+function playLevelCompleteSound() {
+  ensureAudio();
+  playTone(523.25, 0.15, 'triangle', 0.1, 0);
+  playTone(659.25, 0.15, 'triangle', 0.1, 0.1);
+  playTone(783.99, 0.18, 'triangle', 0.1, 0.2);
+  playTone(1046.5, 0.35, 'triangle', 0.11, 0.32);
+}
+
+ui.btnMute.addEventListener('click', () => {
+  audioMuted = !audioMuted;
+  ui.btnMute.textContent = audioMuted ? '🔇 Muted' : '🔊 Audio';
+  if (!audioMuted) ensureAudio();
+});
 
 // Constants
 const GRID_COLS = 12;
@@ -187,6 +270,7 @@ function initGame() {
         state.ice += 15;
         state.stability = Math.min(100, state.stability + 10);
         showBanner(`🎯 Challenge "${ch.name}" Complete! +15 ❄️, +10% Stability`);
+        playLevelCompleteSound();
         state.challengeIndex += 1;
         state.challengeProgress = 0;
         if (state.level === 1 && state.challengeIndex >= 3) {
@@ -580,8 +664,10 @@ canvas.addEventListener('click', (e) => {
           label: '⚡ STABLE BRIDGE!',
         });
         showBanner('🌉 Opposite polarity paired! Ice Bridge formed across crevasse!');
+        playConnectSound();
       } else {
         showBanner('✅ Polarity blocks paired!');
+        playConnectSound();
       }
     } else if (getPolarityStatus(tile) === 'conflict') {
       const { tileSize, startX, startY } = getGridMetrics();
@@ -594,6 +680,7 @@ canvas.addEventListener('click', (e) => {
         color: '#ef4444',
       });
       showBanner('⚠️ Polarity Conflict! Same-polarity blocks drain Glacier Stability!');
+      playWarningSound();
     }
   }
   if (tool === 'capacitor') {
@@ -665,6 +752,7 @@ canvas.addEventListener('click', (e) => {
         state.ice += 15;
         state.stability = Math.min(100, state.stability + 10);
         showBanner(`🎯 Challenge "${ch.name}" Complete! +15 ❄️, +10% Stability`);
+        playLevelCompleteSound();
         state.challengeIndex += 1;
         state.challengeProgress = 0;
         if (state.level === 1 && state.challengeIndex >= 3) {
@@ -930,6 +1018,7 @@ function update(dt) {
         state.ice += 15;
         state.stability = Math.min(100, state.stability + 10);
         showBanner(`🎯 Challenge "${ch.name}" Complete! +15 ❄️, +10% Stability`);
+        playLevelCompleteSound();
         state.challengeIndex += 1;
         state.challengeProgress = 0;
         if (state.level === 1 && state.challengeIndex >= 3) {
@@ -1341,6 +1430,7 @@ function loop(timestamp) {
 
 // Start Modal
 ui.modalBtn.onclick = () => {
+  ensureAudio();
   ui.modal.classList.add('hidden');
   initGame();
 };
