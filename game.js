@@ -192,11 +192,20 @@ window.addEventListener('mousemove', (e) => {
 });
 window.addEventListener('mouseup', () => { draggingDial = false; });
 
+ui.potDial.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  setPotentiometer(state.potentiometer + (e.deltaY < 0 ? 2 : -2));
+}, { passive: false });
+
 // Keyboard shortcuts
 window.addEventListener('keydown', (e) => {
   if (state.gameOver || !state.running) return;
-  if (e.key === 'q' || e.key === 'Q') setPotentiometer(state.potentiometer - 5);
-  if (e.key === 'e' || e.key === 'E') setPotentiometer(state.potentiometer + 5);
+  if (e.key === 'q' || e.key === 'Q' || e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+    setPotentiometer(state.potentiometer - 5);
+  }
+  if (e.key === 'e' || e.key === 'E' || e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+    setPotentiometer(state.potentiometer + 5);
+  }
   if (e.key === ' ') {
     e.preventDefault();
     togglePause();
