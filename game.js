@@ -173,7 +173,8 @@ function initGame() {
 
   const ch = CHALLENGES[state.challengeIndex];
   if (ch) {
-    const inRange = state.power > 0.5 && Math.abs(state.potentiometer - ch.targetB) <= 5;
+    const polarityReady = state.level < 2 || (pairedPolarity >= 2 && conflictPolarity === 0);
+    const inRange = state.power > 0.5 && polarityReady && Math.abs(state.potentiometer - ch.targetB) <= 5;
     if (inRange) {
       state.challengeProgress += simDt;
       if (state.challengeProgress >= ch.duration) {
@@ -650,7 +651,8 @@ canvas.addEventListener('click', (e) => {
 
   const ch = CHALLENGES[state.challengeIndex];
   if (ch) {
-    const inRange = state.power > 0.5 && Math.abs(state.potentiometer - ch.targetB) <= 5;
+    const polarityReady = state.level < 2 || (pairedPolarity >= 2 && conflictPolarity === 0);
+    const inRange = state.power > 0.5 && polarityReady && Math.abs(state.potentiometer - ch.targetB) <= 5;
     if (inRange) {
       state.challengeProgress += simDt;
       if (state.challengeProgress >= ch.duration) {
@@ -867,7 +869,8 @@ function update(dt) {
 
   const ch = CHALLENGES[state.challengeIndex];
   if (ch) {
-    const inRange = state.power > 0.5 && Math.abs(state.potentiometer - ch.targetB) <= 5;
+    const polarityReady = state.level < 2 || (pairedPolarity >= 2 && conflictPolarity === 0);
+    const inRange = state.power > 0.5 && polarityReady && Math.abs(state.potentiometer - ch.targetB) <= 5;
     if (inRange) {
       state.challengeProgress += simDt;
       if (state.challengeProgress >= ch.duration) {
@@ -944,7 +947,9 @@ function updateHUD() {
   if (ch) {
     const targetA = 100 - ch.targetB;
     ui.chTitle.textContent = `🎯 CHALLENGE ${state.challengeIndex + 1}/${CHALLENGES.length}: ${ch.name.toUpperCase()}`;
-    ui.chTarget.textContent = `Target: Motor A ${targetA}% / Motor B ${ch.targetB}% (±5%)`;
+    ui.chTarget.textContent = state.level >= 2
+      ? `Target: A ${targetA}% / B ${ch.targetB}% (±5%) + Paired ➕/➖`
+      : `Target: Motor A ${targetA}% / Motor B ${ch.targetB}% (±5%)`;
     ui.chFill.style.width = `${Math.min(100, (state.challengeProgress / ch.duration) * 100)}%`;
   }
 }
