@@ -100,7 +100,7 @@ function initGame() {
     maxPower: 100,
     heat: 78,
     stability: 92,
-    potentiometer: 50, // 0..100
+    potentiometer: 25, // 0..100 (starts at 25% so player adjusts to 50% in Tutorial)
     selectedTool: 'inspect',
     weather: WEATHERS[0],
     weatherTimer: 16,
