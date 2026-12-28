@@ -37,6 +37,7 @@ const ui = {
   btnPause: document.getElementById('btn-pause'),
   btnSpeed: document.getElementById('btn-speed'),
   btnMute: document.getElementById('btn-mute'),
+  btnRestart: document.getElementById('btn-restart'),
   btnHelp: document.getElementById('btn-help'),
   modal: document.getElementById('modal-overlay'),
   modalTitle: document.getElementById('modal-title'),
@@ -481,6 +482,12 @@ ui.btnPause.addEventListener('click', togglePause);
 ui.btnSpeed.addEventListener('click', () => {
   state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1;
   ui.btnSpeed.textContent = `⏩ ${state.speed}x`;
+});
+
+ui.btnRestart.addEventListener('click', () => {
+  movingObstacles = [];
+  bridgePulses = [];
+  initGame();
 });
 
 ui.btnHelp.addEventListener('click', () => {
