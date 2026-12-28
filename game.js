@@ -9,6 +9,9 @@ const ui = {
   power: document.getElementById('val-power'),
   heat: document.getElementById('val-heat'),
   stability: document.getElementById('val-stability'),
+  level: document.getElementById('val-level'),
+  score: document.getElementById('val-score'),
+  timer: document.getElementById('val-timer'),
   day: document.getElementById('val-day'),
   weatherIcon: document.getElementById('weather-icon'),
   weatherName: document.getElementById('weather-name'),
@@ -107,6 +110,8 @@ function initGame() {
     weatherTimer: 16,
     tutorialStep: 0, // 0 = balance potentiometer, 1 = pair + and - blocks, 2 = complete
     level: 1,
+    score: 0,
+    elapsedTime: 0,
     corniceTimer: 12,
     bridgesMilestoneDone: false,
     challengeIndex: 0,
@@ -701,6 +706,8 @@ function update(dt) {
   if (!state.running || state.paused || state.gameOver) return;
 
   const simDt = dt * state.speed;
+  state.elapsedTime += simDt;
+  state.score += simDt * 2;
 
   // Banner timer
   if (bannerTimer > 0) {
@@ -967,6 +974,11 @@ function updateHUD() {
   ui.power.style.color = state.power < 15 ? '#ef4444' : net < 0 ? '#f59e0b' : '#e2f1ff';
   ui.heat.textContent = `${Math.round(state.heat)}%`;
   ui.stability.textContent = `${Math.round(state.stability)}%`;
+  ui.level.textContent = state.tutorialStep < 2 ? 'TUTORIAL' : `LEVEL ${state.level}`;
+  ui.score.textContent = Math.floor(state.score);
+  const mins = String(Math.floor(state.elapsedTime / 60)).padStart(2, '0');
+  const secs = String(Math.floor(state.elapsedTime % 60)).padStart(2, '0');
+  ui.timer.textContent = `${mins}:${secs}`;
   ui.day.textContent = `DAY ${state.day} / ${MAX_DAYS}`;
 
   ui.heat.style.color = state.heat < 25 ? '#ef4444' : state.heat < 45 ? '#f59e0b' : '#e2f1ff';
