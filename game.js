@@ -464,6 +464,32 @@ canvas.addEventListener('click', (e) => {
   if (tool === 'bridge') {
     tile.voltage = 50;
   }
+  if (tool === 'posBlock' || tool === 'negBlock') {
+    if (getPolarityStatus(tile) === 'paired') {
+      // Find nearest unoccupied crevasse tile to bridge
+      let bestCrevasse = null;
+      let bestDist = Infinity;
+      for (let r = 0; r < GRID_ROWS; r++) {
+        for (let c = 0; c < GRID_COLS; c++) {
+          const t = grid[r][c];
+          if (t.terrain === 'crevasse' && !t.structure) {
+            const d = Math.abs(t.r - tile.r) + Math.abs(t.c - tile.c);
+            if (d < bestDist) {
+              bestDist = d;
+              bestCrevasse = t;
+            }
+          }
+        }
+      }
+      if (bestCrevasse) {
+        bestCrevasse.structure = 'bridge';
+        bestCrevasse.voltage = 50;
+        showBanner('🌉 Opposite polarity paired! Ice Bridge formed across crevasse!');
+      } else {
+        showBanner('✅ Polarity blocks paired!');
+      }
+    }
+  }
   if (tool === 'capacitor') {
     state.maxPower += 50;
     state.power = Math.min(state.maxPower, state.power + 20);
