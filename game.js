@@ -196,7 +196,7 @@ function initGame() {
     tutorialStep: 2, // Start directly in Level 2
     level: 2,
     score: 0,
-    elapsedTime: 0,
+    timeRemaining: 120, // 2 minutes (120 seconds)
     corniceTimer: 12,
     bridgesMilestoneDone: false,
     challengeIndex: 3,
@@ -802,8 +802,12 @@ function update(dt) {
   if (!state.running || state.paused || state.gameOver) return;
 
   const simDt = dt * state.speed;
-  state.elapsedTime += simDt;
+  state.timeRemaining = Math.max(0, state.timeRemaining - simDt);
   state.score += simDt * 2;
+  if (state.timeRemaining <= 0) {
+    endGame(false, 'Time expired! The 2-minute expedition window closed.');
+    return;
+  }
 
   // Banner timer
   if (bannerTimer > 0) {
@@ -1073,9 +1077,10 @@ function updateHUD() {
   ui.stability.textContent = `${Math.round(state.stability)}%`;
   ui.level.textContent = state.tutorialStep < 2 ? 'TUTORIAL' : `LEVEL ${state.level}`;
   ui.score.textContent = Math.floor(state.score);
-  const mins = String(Math.floor(state.elapsedTime / 60)).padStart(2, '0');
-  const secs = String(Math.floor(state.elapsedTime % 60)).padStart(2, '0');
+  const mins = String(Math.floor(state.timeRemaining / 60)).padStart(2, '0');
+  const secs = String(Math.floor(state.timeRemaining % 60)).padStart(2, '0');
   ui.timer.textContent = `${mins}:${secs}`;
+  ui.timer.style.color = state.timeRemaining <= 20 ? '#ef4444' : '#e2f1ff';
   ui.day.textContent = `DAY ${state.day} / ${MAX_DAYS}`;
 
   ui.heat.style.color = state.heat < 25 ? '#ef4444' : state.heat < 45 ? '#f59e0b' : '#e2f1ff';
